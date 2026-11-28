@@ -144,6 +144,33 @@ const whyChooseUsItems: WhyChooseUsItem[] = [
     },
 ];
 
+interface RentalStep {
+    number: string;
+    title: string;
+    description: string;
+}
+
+const rentalSteps: RentalStep[] = [
+    {
+        number: '01',
+        title: 'Pilih Alat & Jadwal Sewa',
+        description:
+            'Telusuri katalog perlengkapan camping satuan maupun paket grup, lalu tentukan tanggal pengambilan dan durasi sewa sesuai rencana ekspedisi Anda.',
+    },
+    {
+        number: '02',
+        title: 'Konfirmasi & Ambil atau Antar',
+        description:
+            'Selesaikan pemesanan secara instan. Ambil langsung di cabang terdekat (Kurdi, Antapani, Katapang) atau gunakan layanan antar ke rumah hingga meeting point.',
+    },
+    {
+        number: '03',
+        title: 'Jelajahi Alam & Kembalikan Mudah',
+        description:
+            'Seluruh peralatan sudah bersih, wangi, dan siap pakai 100%. Selesai berkemah, cukup kembalikan perlengkapan sesuai jadwal tanpa repot mencucinya sendiri.',
+    },
+];
+
 export default function Landing() {
     const { auth } = usePage().props;
 
@@ -377,7 +404,6 @@ export default function Landing() {
                                     </Card>
 
                                     <Card
-                                        id="cara-sewa"
                                         size="sm"
                                         className="relative min-h-[220px] justify-end rounded-3xl"
                                     >
@@ -658,6 +684,94 @@ export default function Landing() {
                                         );
                                     })}
                                 </div>
+                            </div>
+                        </section>
+
+                        <section
+                            id="cara-sewa"
+                            aria-labelledby="cara-sewa-heading"
+                            className="scroll-mt-20 pt-24 pb-10 sm:pt-28 lg:pt-32"
+                        >
+                            <div className="mx-auto grid max-w-5xl grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start lg:gap-16">
+                                <div className="lg:sticky lg:top-24 lg:col-span-5">
+                                    <Badge
+                                        variant="outline"
+                                        className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
+                                    >
+                                        Cara Sewa
+                                    </Badge>
+
+                                    <h2
+                                        id="cara-sewa-heading"
+                                        className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl lg:leading-[1.1]"
+                                    >
+                                        Tiga Langkah Mudah Siap Bertualang
+                                    </h2>
+
+                                    <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                                        Proses penyewaan dirancang ringkas dan
+                                        transparan agar Anda cukup fokus
+                                        menikmati momen di alam bebas.
+                                    </p>
+
+                                    <div className="mt-8">
+                                        <Link
+                                            href={
+                                                auth.user
+                                                    ? dashboard()
+                                                    : register()
+                                            }
+                                            className={cn(
+                                                buttonVariants({ size: 'lg' }),
+                                                'h-11 gap-2 rounded-full px-6 text-xs font-semibold has-data-[icon=inline-end]:pr-5 sm:text-sm',
+                                            )}
+                                        >
+                                            <span>Mulai Sewa Sekarang</span>
+                                            <ArrowRightIcon data-icon="inline-end" />
+                                        </Link>
+                                    </div>
+                                </div>
+
+                                <ol className="flex flex-col lg:col-span-6 lg:col-start-7">
+                                    {rentalSteps.map((step, index) => {
+                                        const isLastStep =
+                                            index === rentalSteps.length - 1;
+
+                                        return (
+                                            <li
+                                                key={step.number}
+                                                className="flex gap-5 sm:gap-6"
+                                            >
+                                                <div className="flex flex-col items-center">
+                                                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-background text-xs font-medium text-muted-foreground tabular-nums">
+                                                        {step.number}
+                                                    </span>
+                                                    {!isLastStep && (
+                                                        <div
+                                                            aria-hidden="true"
+                                                            className="w-px flex-1 bg-border"
+                                                        />
+                                                    )}
+                                                </div>
+
+                                                <div
+                                                    className={cn(
+                                                        'pt-2.5',
+                                                        !isLastStep &&
+                                                            'pb-10 sm:pb-12',
+                                                    )}
+                                                >
+                                                    <h3 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                                                        {step.title}
+                                                    </h3>
+                                                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                                                        {step.description}
+                                                    </p>
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ol>
                             </div>
                         </section>
                     </main>
