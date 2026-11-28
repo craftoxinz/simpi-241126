@@ -2,6 +2,7 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowRightIcon,
     ArrowUpRightIcon,
+    BadgePercentIcon,
     Building2Icon,
     CompassIcon,
     type LucideIcon,
@@ -141,6 +142,14 @@ const whyChooseUsItems: WhyChooseUsItem[] = [
             'Tersedia di 3 cabang strategis pinggir jalan raya dengan akses mobil yang leluasa serta buka melayani setiap hari.',
         icon: MapPinIcon,
         cardClassName: 'md:mt-16 md:-rotate-[4deg]',
+    },
+    {
+        title: 'Harga Terjangkau',
+        description:
+            '105+ jenis alat dengan harga per hari yang tampil di katalog. Member Buver dapat diskon 5% setiap sewa.',
+        icon: BadgePercentIcon,
+        cardClassName:
+            'mt-2 md:col-span-2 md:mx-auto md:mt-10 md:w-full md:max-w-[calc(50%-2rem)] md:rotate-[3deg]',
     },
 ];
 
@@ -598,13 +607,13 @@ export default function Landing() {
                                 />
 
                                 <svg
-                                    viewBox="0 0 800 680"
+                                    viewBox="0 0 800 1020"
                                     fill="none"
                                     aria-hidden="true"
                                     className="pointer-events-none absolute inset-0 hidden size-full text-muted-foreground/45 md:block"
                                 >
                                     <path
-                                        d="M 245 140 Q 400 170 555 220 M 530 250 Q 380 315 265 440 M 275 490 Q 415 520 555 565"
+                                        d="M 245 140 Q 400 170 555 220 M 530 250 Q 380 325 265 445 M 275 495 Q 415 520 555 560 M 535 595 Q 465 695 415 785"
                                         stroke="currentColor"
                                         strokeWidth="1.75"
                                         strokeDasharray="6 6"
