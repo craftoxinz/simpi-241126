@@ -40,6 +40,18 @@ const navigationItems = [
     { label: 'Kontak', href: '#kontak' },
 ];
 
+interface StatItem {
+    value: string;
+    label: string;
+}
+
+const companyStats: StatItem[] = [
+    { value: '2016', label: 'Tahun berdiri' },
+    { value: '30.000+', label: 'Kegiatan didukung' },
+    { value: '3', label: 'Cabang di Bandung' },
+    { value: '105+', label: 'Jenis alat sewa' },
+];
+
 interface JourneyMilestone {
     period: string;
     title: string;
@@ -391,9 +403,30 @@ export default function Landing() {
                         </section>
 
                         <section
+                            aria-label="Statistik Buver Adventure"
+                            className="pt-20 sm:pt-24 lg:pt-28"
+                        >
+                            <dl className="mx-auto grid max-w-4xl grid-cols-1 divide-y divide-border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                                {companyStats.map((stat) => (
+                                    <div
+                                        key={stat.label}
+                                        className="flex flex-col items-center justify-center gap-2 py-6 text-center first:pt-0 last:pb-0 sm:px-6 sm:py-2"
+                                    >
+                                        <dt className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
+                                            {stat.label}
+                                        </dt>
+                                        <dd className="order-first text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
+                                            {stat.value}
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </section>
+
+                        <section
                             id="tentang"
                             aria-labelledby="tentang-heading"
-                            className="scroll-mt-20 pt-24 pb-8 sm:pt-28 lg:pt-32"
+                            className="scroll-mt-20 pt-20 pb-8 sm:pt-24 lg:pt-28"
                         >
                             <div className="mx-auto max-w-3xl text-center">
                                 <Badge
