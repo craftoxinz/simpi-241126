@@ -2,12 +2,13 @@
 
 ## Sistem Informasi Penyewaan Peralatan Camping Berbasis Website dengan Manajemen Inventaris menggunakan QR-Code
 
-|             |                       |
-| ----------- | --------------------- |
-| **Versi**   | 0.1 (Draft)           |
-| **Tanggal** | 27 November 2026      |
-| **Pembuat** | Randie Syaeful Azahli |
-| **Status**  | Draft                 |
+|                         |                       |
+| ----------------------- | --------------------- |
+| **Versi**               | 0.2 (Draft)           |
+| **Dibuat**              | 27 November 2026      |
+| **Terakhir diperbarui** | 28 November 2026      |
+| **Pembuat**             | Randie Syaeful Azahli |
+| **Status**              | Draft                 |
 
 ---
 
@@ -73,6 +74,7 @@ Minat camping di Bandung dan sekitarnya (Lembang, Ciwidey, Bandung Selatan) mend
 | G15 | DP, pelunasan, dan biaya tambahan (denda, ganti rugi) dicatat terpisah | P16                  |
 | G16 | Biaya perawatan dan pendapatan per unit dapat dilihat                  | P17                  |
 | G17 | Ulasan per alat dari penyewa yang benar-benar pernah menyewa           | P18                  |
+| G18 | Halaman beranda publik yang memperkenalkan usaha dan cara menyewa      | P1                   |
 
 ## 4. Pengguna & Persona
 
@@ -109,20 +111,22 @@ Bukan aktor manusia. Sistem bertugas generate QR-Code, membaca QR lewat kamera, 
 - Riwayat pemakaian per unit dan riwayat penyewaan per pelanggan.
 - Pencatatan keuangan sederhana: pemasukan, pengeluaran, denda/ganti rugi, dan laporan surplus/defisit bulanan.
 - Ulasan per alat dari penyewa (rating dan komentar singkat).
+- Halaman beranda (landing page) publik dengan konten profil usaha yang statis.
 - Autentikasi staf dengan tiga peran tetap (kasir, petugas gudang, pemilik/manager) dan pembatasan hak akses per peran.
 
 ### 5.2 Di Luar Lingkup (Tahap Lanjutan)
 
-| Item                                                   | Keterangan                                                                         |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Payment gateway otomatis                               | Misalnya Midtrans; pembayaran DP dan pelunasan online tanpa konfirmasi manual      |
-| Notifikasi otomatis                                    | WhatsApp atau email, misalnya pengingat tenggat pengembalian                       |
-| Multi-tenant                                           | Beberapa usaha rental dalam satu platform                                          |
-| Face recognition / YOLO                                | Verifikasi identitas penyewa saat serah terima                                     |
-| Laporan keuangan formal                                | Neraca (laporan posisi keuangan) dan catatan atas laporan keuangan sesuai SAK EMKM |
-| Penyusutan aset dan EBIT                               | Membutuhkan keputusan metode penyusutan dan masa manfaat tiap alat                 |
-| Perhitungan pajak, rekonsiliasi bank, jurnal akuntansi | Di luar kebutuhan pencatatan sederhana pada MVP                                    |
-| Pengaturan hak akses kustom per pengguna               | Pada MVP hanya ada tiga peran tetap                                                |
+| Item                                                   | Keterangan                                                                                                         |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Payment gateway otomatis                               | Misalnya Midtrans; pembayaran DP dan pelunasan online tanpa konfirmasi manual                                      |
+| Notifikasi otomatis                                    | WhatsApp atau email, misalnya pengingat tenggat pengembalian                                                       |
+| Multi-tenant                                           | Beberapa usaha rental dalam satu platform                                                                          |
+| Face recognition / YOLO                                | Verifikasi identitas penyewa saat serah terima                                                                     |
+| Laporan keuangan formal                                | Neraca (laporan posisi keuangan) dan catatan atas laporan keuangan sesuai SAK EMKM                                 |
+| Penyusutan aset dan EBIT                               | Membutuhkan keputusan metode penyusutan dan masa manfaat tiap alat                                                 |
+| Perhitungan pajak, rekonsiliasi bank, jurnal akuntansi | Di luar kebutuhan pencatatan sederhana pada MVP                                                                    |
+| Pengaturan hak akses kustom per pengguna               | Pada MVP hanya ada tiga peran tetap                                                                                |
+| Pengaturan profil usaha oleh pemilik/manager           | Pada MVP isi profil di beranda (nama, logo, kontak, alamat, jam operasional) bersifat statis dan diubah lewat kode |
 
 Pada MVP, pembayaran DP dan pelunasan dikonfirmasi manual oleh kasir.
 
@@ -175,6 +179,7 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = nice-to-have.
 | FR-04.5 | Setiap booking memiliki status pelunasan: belum lunas, lunas; kasir mengonfirmasi pelunasan saat pengembalian                                              | P0        |
 | FR-04.6 | Penyewa dapat membayar DP sesuai BR-07                                                                                                                     | P0        |
 | FR-04.7 | Penyewa dapat mengunggah bukti pembayaran DP; status DP menjadi menunggu verifikasi sampai kasir memeriksanya                                              | P1        |
+| FR-04.8 | Sistem menghitung otomatis besaran DP (50% dari total sewa) dan sisa pelunasan saat booking dibuat, serta menampilkannya pada invoice (BR-07, BR-09)       | P0        |
 
 ### 6.5 Dashboard (FR-05)
 
@@ -300,6 +305,19 @@ Ulasan melekat pada jenis alat (bukan unit fisik) dan bersifat opsional per alat
 | FR-14.5 | Halaman detail alat menampilkan rating rata-rata dan daftar ulasan; kartu katalog menampilkan rating rata-rata | P1        |
 | FR-14.6 | Pemilik/manager dapat menyembunyikan ulasan yang tidak pantas                                                  | P1        |
 
+### 6.15 Halaman Beranda / Landing Page (FR-15)
+
+Halaman awal situs yang memperkenalkan usaha kepada calon penyewa. Isi profil usaha bersifat statis di MVP dan diubah lewat kode.
+
+| ID      | Requirement                                                                                                                             | Prioritas |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| FR-15.1 | Beranda dapat diakses tanpa login dan menjadi halaman awal situs                                                                        | P1        |
+| FR-15.2 | Beranda menampilkan profil singkat usaha: nama, logo, dan deskripsi                                                                     | P1        |
+| FR-15.3 | Beranda menampilkan kontak, alamat, dan jam operasional toko                                                                            | P1        |
+| FR-15.4 | Beranda menampilkan cara menyewa secara ringkas, termasuk kewajiban membawa KTP, aturan DP, dan aturan pembatalan (BR-04, BR-07, BR-10) | P1        |
+| FR-15.5 | Beranda menampilkan alat terlaris dan ulasan penyewa terpilih dari data sistem (BR-13, BR-16)                                           | P1        |
+| FR-15.6 | Beranda menyediakan tombol menuju katalog dan registrasi/login                                                                          | P1        |
+
 ## 7. Alur Utama (User Flow)
 
 ### 7.1 Booking oleh Penyewa
@@ -416,9 +434,9 @@ Aturan bisnis adalah kebijakan usaha yang menentukan kapan dan bagaimana fungsi 
 
 | ID    | Aturan                                                                                                                                                                                                                                                                                                                                    |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BR-07 | Saat booking hanya DP (uang muka, sebagian dari biaya sewa) yang dibayar. DP dapat dibayar saat membuat booking atau setelahnya, selama booking masih berstatus pending.                                                                                                                                                                  |
+| BR-07 | Saat booking hanya DP (uang muka) yang dibayar, sebesar 50% dari total biaya sewa. DP dapat dibayar saat membuat booking atau setelahnya, selama booking masih berstatus pending.                                                                                                                                                         |
 | BR-08 | Kasir memeriksa pembayaran DP sebelum menerima atau menolak booking.                                                                                                                                                                                                                                                                      |
-| BR-09 | Pelunasan adalah total biaya sewa dikurangi DP, dibayar saat pengembalian dan dikonfirmasi kasir. Denda keterlambatan dan ganti rugi kerusakan (bila ada) menjadi pembayaran tambahan di luar pelunasan.                                                                                                                                  |
+| BR-09 | Pelunasan adalah sisa biaya sewa (total biaya sewa dikurangi DP, yaitu 50%), dibayar saat pengembalian dan dikonfirmasi kasir. Denda keterlambatan dan ganti rugi kerusakan (bila ada) menjadi pembayaran tambahan di luar pelunasan.                                                                                                     |
 | BR-10 | Penyewa wajib membawa KTP asli dan menyerahkannya sebagai jaminan saat serah terima; tanpa KTP, serah terima tidak dapat dilakukan. KTP dikembalikan saat pengembalian, setelah pelunasan dan pembayaran tambahan (bila ada) selesai. Sistem hanya mencatat status KTP (diterima atau dikembalikan), tanpa menyimpan foto atau nomor KTP. |
 | BR-11 | Pemasukan sewa dicatat sebesar DP saat DP dikonfirmasi, dan sebesar sisa pelunasan saat pelunasan dikonfirmasi. Denda dan ganti rugi dicatat sebagai pemasukan tambahan pada booking terkait saat dibayar.                                                                                                                                |
 | BR-12 | Kategori pemasukan: sewa, denda keterlambatan, ganti rugi kerusakan. Kategori pengeluaran: perawatan/perbaikan, pembelian alat, operasional, lainnya.                                                                                                                                                                                     |
@@ -451,7 +469,7 @@ Aturan bisnis adalah kebijakan usaha yang menentukan kapan dan bagaimana fungsi 
 Hal-hal yang belum dijelaskan di proposal dan perlu diputuskan sebelum atau selama implementasi:
 
 1. **Penentuan unit saat booking:** booking dibuat per jenis alat (qty), lalu unit fisik ditetapkan saat serah terima lewat scan? Model data di atas mengasumsikan demikian.
-2. **Kebijakan DP:** berapa besarnya (persentase dari total sewa atau nominal tetap)? Bagaimana tarif denda keterlambatan dan penentuan nominal ganti rugi kerusakan?
+2. **Tarif denda dan ganti rugi:** berapa tarif denda per hari keterlambatan, dan bagaimana nominal ganti rugi kerusakan ditentukan (diputuskan kasir saat pengembalian, atau memakai daftar harga per alat)?
 3. **Pembatalan dan perubahan booking:** aturan dasar sudah ditetapkan (penyewa membatalkan sendiri dalam 6 jam, setelahnya lewat pengajuan). Belum ditentukan: siapa yang memutuskan pengajuan (kasir atau pemilik/manager), apakah DP dikembalikan penuh saat booking dibatalkan, dan apakah booking boleh diubah (tanggal atau alat) tanpa dibatalkan.
 4. **Keterlambatan pengembalian:** belum ada aturan denda atau status "terlambat".
 5. **Mockup menampilkan kolom dan menu tambahan** (Customers, Settings, tombol "Tambah ke Tas", harga spesial). Perlu diputuskan mana yang masuk MVP.
@@ -467,6 +485,7 @@ Hal-hal yang belum dijelaskan di proposal dan perlu diputuskan sebelum atau sela
 - Laporan bulanan menampilkan total pemasukan, pengeluaran per kategori, dan surplus/defisit yang sesuai dengan data uji; DP, pelunasan, denda, dan ganti rugi tercatat terpisah dengan jumlah yang benar.
 - Hak akses sesuai peran terverifikasi: kasir dan petugas gudang tidak dapat membuka laporan keuangan atau mengubah catatan pengeluaran, dan akses ditolak di sisi server.
 - Ulasan hanya dapat dibuat setelah booking berstatus returned, dan rating rata-rata tampil benar di halaman detail alat dan katalog.
+- Beranda publik menampilkan profil usaha, cara menyewa, alat terlaris, dan ulasan terpilih, serta dapat diakses tanpa login.
 - Dokumentasi teknis (panduan instalasi dan penggunaan) dan laporan akhir PKL tersedia.
 
 ## 14. Target Output
@@ -483,3 +502,4 @@ Hal-hal yang belum dijelaskan di proposal dan perlu diputuskan sebelum atau sela
 3. Multi-tenant untuk beberapa usaha rental dalam satu platform.
 4. Face recognition atau object detection (YOLO) untuk verifikasi identitas penyewa.
 5. Laporan keuangan formal sesuai SAK EMKM (neraca dan catatan atas laporan keuangan), penyusutan aset, dan EBIT.
+6. Pengaturan profil usaha (nama, logo, kontak, alamat, jam operasional) yang dapat diubah pemilik/manager tanpa mengubah kode.
