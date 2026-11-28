@@ -2,9 +2,16 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowRightIcon,
     ArrowUpRightIcon,
+    Building2Icon,
+    CompassIcon,
+    type LucideIcon,
+    MapPinnedIcon,
     SmileIcon,
+    StoreIcon,
     TentTreeIcon,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import {
@@ -31,6 +38,56 @@ const navigationItems = [
     { label: 'Tentang', href: '#tentang' },
     { label: 'Cara Sewa', href: '#cara-sewa' },
     { label: 'Kontak', href: '#kontak' },
+];
+
+interface JourneyMilestone {
+    period: string;
+    title: string;
+    subtitle: string;
+    description: ReactNode;
+    icon: LucideIcon;
+}
+
+const journeyMilestones: JourneyMilestone[] = [
+    {
+        period: '2016',
+        title: 'FIFA Adventure',
+        subtitle: 'Jl. Soekarno Hatta, Bandung',
+        description:
+            'Berdiri dengan nama FIFA Adventure, kios pertama di Jl. Soekarno Hatta, Bandung.',
+        icon: StoreIcon,
+    },
+    {
+        period: '2018',
+        title: 'FIFA Outdoor Gear',
+        subtitle: 'Identitas & Ekspansi Cabang',
+        description:
+            'Berganti nama menjadi FIFA Outdoor Gear dan membuka cabang baru.',
+        icon: MapPinnedIcon,
+    },
+    {
+        period: '2021',
+        title: 'Buver Adventure',
+        subtitle: 'Transformasi Brand Resmi',
+        description: (
+            <>
+                Resmi menjadi{' '}
+                <strong className="font-semibold text-foreground">
+                    Buver Adventure
+                </strong>
+                .
+            </>
+        ),
+        icon: CompassIcon,
+    },
+    {
+        period: 'Sekarang',
+        title: '3 Cabang & Ekosistem Unit',
+        subtitle: 'Kurdi, Antapani & Katapang',
+        description:
+            '3 cabang plus unit Buver Laundry, Buver Service, Buver Explore & Buver Outdoor Shop.',
+        icon: Building2Icon,
+    },
 ];
 
 export default function Landing() {
@@ -239,10 +296,7 @@ export default function Landing() {
                                 </Card>
 
                                 <div className="grid flex-1 grid-cols-1 gap-5 sm:grid-cols-2">
-                                    <Card
-                                        id="tentang"
-                                        className="min-h-[220px] justify-between rounded-3xl"
-                                    >
+                                    <Card className="min-h-[220px] justify-between rounded-3xl">
                                         <CardHeader>
                                             <Badge
                                                 variant="secondary"
@@ -333,6 +387,76 @@ export default function Landing() {
                                         </p>
                                     </CardFooter>
                                 </Card>
+                            </div>
+                        </section>
+
+                        <section
+                            id="tentang"
+                            aria-labelledby="tentang-heading"
+                            className="scroll-mt-20 pt-24 pb-8 sm:pt-28 lg:pt-32"
+                        >
+                            <div className="mx-auto max-w-3xl text-center">
+                                <Badge
+                                    variant="outline"
+                                    className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
+                                >
+                                    Perjalanan Kami
+                                </Badge>
+
+                                <h2
+                                    id="tentang-heading"
+                                    className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl"
+                                >
+                                    Tumbuh Bareng Camper Bandung
+                                </h2>
+
+                                <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                                    Menjadi tempat sewa alat camping pilihan
+                                    utama dan terbesar di Indonesia dalam
+                                    memenuhi kebutuhan kegiatan camping.
+                                </p>
+                            </div>
+
+                            <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:mt-14 md:grid-cols-2">
+                                {journeyMilestones.map((milestone) => {
+                                    const MilestoneIcon = milestone.icon;
+
+                                    return (
+                                        <div
+                                            key={milestone.period}
+                                            className="flex flex-col justify-between bg-card p-7 sm:p-8"
+                                        >
+                                            <div>
+                                                <div className="flex items-center gap-4">
+                                                    <Avatar className="size-14">
+                                                        <AvatarFallback className="bg-muted text-foreground">
+                                                            <MilestoneIcon aria-hidden="true" />
+                                                        </AvatarFallback>
+                                                    </Avatar>
+
+                                                    <div className="flex flex-col items-start gap-0.5">
+                                                        <Badge
+                                                            variant="secondary"
+                                                            className="mb-1 px-2.5 text-[11px]"
+                                                        >
+                                                            {milestone.period}
+                                                        </Badge>
+                                                        <h3 className="text-base font-semibold tracking-tight text-foreground">
+                                                            {milestone.title}
+                                                        </h3>
+                                                        <p className="text-xs text-muted-foreground sm:text-[13px]">
+                                                            {milestone.subtitle}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
+                                                    {milestone.description}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </section>
                     </main>
