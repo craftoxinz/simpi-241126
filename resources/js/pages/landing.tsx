@@ -5,8 +5,12 @@ import {
     Building2Icon,
     CompassIcon,
     type LucideIcon,
+    MapIcon,
+    MapPinIcon,
     MapPinnedIcon,
+    ShieldCheckIcon,
     SmileIcon,
+    SparklesIcon,
     StoreIcon,
     TentTreeIcon,
 } from 'lucide-react';
@@ -99,6 +103,44 @@ const journeyMilestones: JourneyMilestone[] = [
         description:
             '3 cabang plus unit Buver Laundry, Buver Service, Buver Explore & Buver Outdoor Shop.',
         icon: Building2Icon,
+    },
+];
+
+interface WhyChooseUsItem {
+    title: string;
+    description: string;
+    icon: LucideIcon;
+    cardClassName: string;
+}
+
+const whyChooseUsItems: WhyChooseUsItem[] = [
+    {
+        title: 'Tim Berpengalaman',
+        description:
+            'Tim basecamp yang paham spesifikasi alat dan siap memberi rekomendasi sesuai karakter lokasi camping di sekitar Bandung.',
+        icon: ShieldCheckIcon,
+        cardClassName: 'md:rotate-[4deg]',
+    },
+    {
+        title: 'Bersih & Wangi',
+        description:
+            'Peralatan dicuci, dicek, dan dirawat di unit Buver Laundry milik sendiri sebelum disewakan kembali agar selalu higienis.',
+        icon: SparklesIcon,
+        cardClassName: 'md:mt-16 md:-rotate-[4deg]',
+    },
+    {
+        title: 'Antar Jemput',
+        description:
+            'Praktis tanpa repot—peralatan siap diantar dan dijemput langsung sampai depan rumah, meeting point, atau lokasi camping.',
+        icon: MapIcon,
+        cardClassName: 'md:rotate-[5deg]',
+    },
+    {
+        title: 'Dekat & Buka Tiap Hari',
+        description:
+            'Tersedia di 3 cabang strategis pinggir jalan raya dengan akses mobil yang leluasa serta buka melayani setiap hari.',
+        icon: MapPinIcon,
+        cardClassName: 'md:mt-16 md:-rotate-[4deg]',
     },
 ];
 
@@ -490,6 +532,132 @@ export default function Landing() {
                                         </div>
                                     );
                                 })}
+                            </div>
+                        </section>
+
+                        <section
+                            aria-labelledby="mengapa-kami-heading"
+                            className="pt-20 pb-8 sm:pt-24 lg:pt-28"
+                        >
+                            <div className="mx-auto max-w-3xl text-center">
+                                <Badge
+                                    variant="outline"
+                                    className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
+                                >
+                                    Mengapa Memilih Kami
+                                </Badge>
+
+                                <h2
+                                    id="mengapa-kami-heading"
+                                    className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl"
+                                >
+                                    Partner di Setiap{' '}
+                                    <span className="font-serif font-normal italic">
+                                        Langkah
+                                    </span>{' '}
+                                    Eksplorasi
+                                </h2>
+
+                                <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                                    Alasan ribuan pendaki dan komunitas
+                                    mempercayakan kebutuhan perlengkapan camping
+                                    mereka kepada Buver Adventure:
+                                </p>
+                            </div>
+
+                            <div className="relative mx-auto mt-14 max-w-4xl sm:mt-16">
+                                <div
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-x-8 inset-y-6 hidden bg-[linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_65%_75%_at_50%_50%,#000_45%,transparent_100%)] bg-[size:100%_28px] opacity-65 md:block"
+                                />
+
+                                <svg
+                                    viewBox="0 0 800 680"
+                                    fill="none"
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-0 hidden size-full text-muted-foreground/45 md:block"
+                                >
+                                    <path
+                                        d="M 245 140 Q 400 170 555 220 M 530 250 Q 380 315 265 440 M 275 490 Q 415 520 555 565"
+                                        stroke="currentColor"
+                                        strokeWidth="1.75"
+                                        strokeDasharray="6 6"
+                                        strokeLinecap="round"
+                                    />
+                                </svg>
+
+                                <div className="relative z-10 grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-x-16 md:gap-y-10">
+                                    {whyChooseUsItems.map((item) => {
+                                        const ReasonIcon = item.icon;
+
+                                        return (
+                                            <Card
+                                                key={item.title}
+                                                className={cn(
+                                                    'gap-3 rounded-3xl p-3.5 shadow-lg transition-transform duration-300 hover:rotate-0 sm:p-4',
+                                                    item.cardClassName,
+                                                )}
+                                            >
+                                                <div
+                                                    aria-hidden="true"
+                                                    className="flex justify-center pt-0.5 pb-1"
+                                                >
+                                                    <svg
+                                                        viewBox="0 0 56 44"
+                                                        className="h-9 w-12 drop-shadow-sm"
+                                                    >
+                                                        <ellipse
+                                                            cx="27"
+                                                            cy="37"
+                                                            rx="14"
+                                                            ry="5"
+                                                            fill="currentColor"
+                                                            className="text-foreground/15"
+                                                        />
+                                                        <circle
+                                                            cx="24"
+                                                            cy="21"
+                                                            r="15"
+                                                            className="fill-neutral-950 dark:fill-neutral-500"
+                                                        />
+                                                        <circle
+                                                            cx="28"
+                                                            cy="20"
+                                                            r="14"
+                                                            className="fill-neutral-800 dark:fill-neutral-300"
+                                                        />
+                                                        <circle
+                                                            cx="32"
+                                                            cy="21"
+                                                            r="11"
+                                                            className="fill-neutral-600 dark:fill-white"
+                                                        />
+                                                    </svg>
+                                                </div>
+
+                                                <CardContent className="flex-1 gap-3 rounded-2xl bg-muted/70 p-6 sm:p-7">
+                                                    <span className="flex size-11 items-center justify-center rounded-xl bg-foreground text-background">
+                                                        <ReasonIcon
+                                                            aria-hidden="true"
+                                                            className="size-5"
+                                                        />
+                                                    </span>
+
+                                                    <div className="mt-1 flex flex-col gap-2">
+                                                        <CardTitle className="text-lg font-bold tracking-tight">
+                                                            <h3>
+                                                                {item.title}
+                                                            </h3>
+                                                        </CardTitle>
+                                                        <CardDescription className="text-sm leading-relaxed">
+                                                            {item.description}
+                                                        </CardDescription>
+                                                    </div>
+                                                </CardContent>
+                                            </Card>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         </section>
                     </main>
