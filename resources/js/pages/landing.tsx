@@ -314,7 +314,7 @@ export default function Landing() {
                             className="grid grid-cols-1 gap-5 lg:grid-cols-12"
                         >
                             <div className="flex flex-col gap-5 lg:col-span-3">
-                                <Card className="min-h-[195px] justify-between rounded-3xl bg-neutral-950 text-white dark:bg-card dark:text-card-foreground">
+                                <Card className="min-h-[195px] justify-between bg-neutral-950 text-white dark:bg-card dark:text-card-foreground">
                                     <CardHeader>
                                         <CardTitle className="text-5xl font-bold tracking-tight">
                                             98%
@@ -336,7 +336,7 @@ export default function Landing() {
 
                                 <Card
                                     size="sm"
-                                    className="relative min-h-[300px] flex-1 justify-end rounded-3xl"
+                                    className="relative min-h-[300px] flex-1 justify-end"
                                 >
                                     <div className="pointer-events-none absolute inset-0">
                                         <img
@@ -361,7 +361,7 @@ export default function Landing() {
                             <div className="flex flex-col gap-5 lg:col-span-6">
                                 <Card
                                     size="sm"
-                                    className="relative min-h-[270px] justify-end rounded-3xl sm:min-h-[295px]"
+                                    className="relative min-h-[270px] justify-end sm:min-h-[295px]"
                                 >
                                     <div className="pointer-events-none absolute inset-0">
                                         <img
@@ -386,11 +386,11 @@ export default function Landing() {
                                 </Card>
 
                                 <div className="grid flex-1 grid-cols-1 gap-5 sm:grid-cols-2">
-                                    <Card className="min-h-[220px] justify-between rounded-3xl">
+                                    <Card className="min-h-[220px] justify-between">
                                         <CardHeader>
                                             <Badge
                                                 variant="secondary"
-                                                className="h-6 rounded-md px-2.5 text-[11px] font-semibold"
+                                                className="h-6 px-2.5 text-[11px] font-semibold"
                                             >
                                                 Standar Ekspedisi
                                             </Badge>
@@ -414,7 +414,7 @@ export default function Landing() {
 
                                     <Card
                                         size="sm"
-                                        className="relative min-h-[220px] justify-end rounded-3xl"
+                                        className="relative min-h-[220px] justify-end"
                                     >
                                         <div className="pointer-events-none absolute inset-0">
                                             <img
@@ -435,7 +435,7 @@ export default function Landing() {
                             </div>
 
                             <div className="lg:col-span-3">
-                                <Card className="relative h-full min-h-[400px] justify-between rounded-3xl lg:min-h-[535px]">
+                                <Card className="relative h-full min-h-[400px] justify-between lg:min-h-[535px]">
                                     <div className="pointer-events-none absolute inset-0">
                                         <img
                                             src="/images/landing/expedition-hikers.avif"
@@ -538,8 +538,8 @@ export default function Landing() {
                                         >
                                             <div>
                                                 <div className="flex items-center gap-4">
-                                                    <Avatar className="size-14">
-                                                        <AvatarFallback className="bg-muted text-foreground">
+                                                    <Avatar className="size-14 rounded-md after:rounded-md">
+                                                        <AvatarFallback className="rounded-md bg-muted text-foreground">
                                                             <MilestoneIcon aria-hidden="true" />
                                                         </AvatarFallback>
                                                     </Avatar>
@@ -732,7 +732,7 @@ export default function Landing() {
                                             }
                                             className={cn(
                                                 buttonVariants({ size: 'lg' }),
-                                                'h-11 gap-2 rounded-full px-6 text-xs font-semibold has-data-[icon=inline-end]:pr-5 sm:text-sm',
+                                                'h-11 gap-2 px-6 text-xs font-semibold has-data-[icon=inline-end]:pr-5 sm:text-sm',
                                             )}
                                         >
                                             <span>Mulai Sewa Sekarang</span>
@@ -752,7 +752,7 @@ export default function Landing() {
                                                 className="flex gap-5 sm:gap-6"
                                             >
                                                 <div className="flex flex-col items-center">
-                                                    <span className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-background text-xs font-medium text-muted-foreground tabular-nums">
+                                                    <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-border bg-background text-xs font-medium text-muted-foreground tabular-nums">
                                                         {step.number}
                                                     </span>
                                                     {!isLastStep && (
