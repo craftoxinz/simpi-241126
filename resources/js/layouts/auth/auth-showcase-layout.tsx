@@ -2,6 +2,7 @@ import type { VisitOptions } from '@inertiajs/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ArrowRightIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import BrandLogo from '@/components/brand-logo';
 import ProgressiveImage from '@/components/progressive-image';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
@@ -83,27 +84,8 @@ export default function AuthShowcaseLayout({
     return (
         <div className="flex min-h-svh w-full flex-col bg-background p-4 sm:p-5">
             <div className="flex items-center justify-between lg:hidden">
-                <Link href={home()} className="inline-flex items-center gap-2">
-                    <span className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
-                        <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.9"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="size-4"
-                            aria-hidden="true"
-                        >
-                            <path d="M4 18.5 9.2 7.5l2.8 4.5 2.8-4.5L20 18.5Z" />
-                        </svg>
-                    </span>
-                    <span className="text-sm tracking-tight">
-                        <span className="font-bold text-foreground">Buver</span>{' '}
-                        <span className="font-normal text-muted-foreground">
-                            Adventure
-                        </span>
-                    </span>
+                <Link href={home()} className="inline-flex items-center">
+                    <BrandLogo size="sm" />
                 </Link>
 
                 <Link
@@ -140,28 +122,13 @@ export default function AuthShowcaseLayout({
                     <div className="relative z-10 flex items-center justify-between gap-4">
                         <Link
                             href={home()}
-                            className="inline-flex items-center gap-2.5"
+                            className="inline-flex items-center"
                         >
-                            <span className="flex size-8 items-center justify-center rounded-lg bg-white text-neutral-950">
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.9"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    className="size-4"
-                                    aria-hidden="true"
-                                >
-                                    <path d="M4 18.5 9.2 7.5l2.8 4.5 2.8-4.5L20 18.5Z" />
-                                </svg>
-                            </span>
-                            <span className="text-sm tracking-tight text-white">
-                                <span className="font-bold">Buver</span>{' '}
-                                <span className="font-normal text-white/75">
-                                    Adventure
-                                </span>
-                            </span>
+                            <BrandLogo
+                                variant="light"
+                                size="sm"
+                                className="gap-2.5"
+                            />
                         </Link>
 
                         <Link

@@ -16,6 +16,7 @@ import {
     TentTreeIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import BrandLogo from '@/components/brand-logo';
 import ProgressiveImage from '@/components/progressive-image';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -208,30 +209,9 @@ export default function Landing() {
                     <header className="grid grid-cols-2 items-center py-6 md:grid-cols-3">
                         <Link
                             href={home()}
-                            className="inline-flex w-fit items-center gap-2.5"
+                            className="inline-flex w-fit items-center"
                         >
-                            <span className="flex size-9 items-center justify-center rounded-[10px] bg-foreground text-background">
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.9"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    className="size-5"
-                                    aria-hidden="true"
-                                >
-                                    <path d="M4 18.5 9.2 7.5l2.8 4.5 2.8-4.5L20 18.5Z" />
-                                </svg>
-                            </span>
-                            <span className="text-lg tracking-tight">
-                                <span className="font-bold text-foreground">
-                                    Buver
-                                </span>{' '}
-                                <span className="font-normal text-muted-foreground">
-                                    Adventure
-                                </span>
-                            </span>
+                            <BrandLogo />
                         </Link>
 
                         <NavigationMenu
