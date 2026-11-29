@@ -51,7 +51,7 @@ export default function AuthShowcaseLayout({
     const currentSlide = showcaseSlides[activeSlide];
 
     return (
-        <div className="flex min-h-svh w-full flex-col bg-background px-6 py-6 sm:px-10 sm:py-8 lg:flex-row lg:items-center lg:justify-center lg:px-16 lg:py-10 xl:px-24">
+        <div className="flex min-h-svh w-full flex-col bg-background p-4 sm:p-5">
             <div className="flex items-center justify-between lg:hidden">
                 <Link href={home()} className="inline-flex items-center gap-2">
                     <span className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
@@ -85,8 +85,8 @@ export default function AuthShowcaseLayout({
                 </Link>
             </div>
 
-            <div className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 py-8 lg:my-0 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-12 lg:py-0 xl:max-w-[1220px] xl:gap-16">
-                <div className="relative hidden h-[min(84svh,720px)] min-h-[560px] w-full max-w-[550px] flex-col justify-between justify-self-center overflow-hidden rounded-3xl bg-neutral-950 p-8 text-white lg:flex">
+            <div className="grid w-full flex-1 grid-cols-1 items-center lg:grid-cols-2 lg:items-stretch">
+                <div className="relative hidden h-full min-h-[600px] w-full flex-col justify-between overflow-hidden rounded-2xl bg-neutral-950 p-8 text-white lg:flex">
                     {showcaseSlides.map((slide, index) => (
                         <ProgressiveImage
                             key={slide.image}
@@ -177,23 +177,25 @@ export default function AuthShowcaseLayout({
                     </div>
                 </div>
 
-                <div className="mx-auto flex w-full max-w-sm flex-col gap-6">
-                    {(title || description) && (
-                        <div className="flex flex-col items-center gap-2 text-center">
-                            {title && (
-                                <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                                    {title}
-                                </h1>
-                            )}
-                            {description && (
-                                <p className="text-sm text-balance text-muted-foreground">
-                                    {description}
-                                </p>
-                            )}
-                        </div>
-                    )}
+                <div className="flex items-center justify-center px-2 py-8 sm:px-6 lg:px-12">
+                    <div className="mx-auto flex w-full max-w-sm flex-col gap-6">
+                        {(title || description) && (
+                            <div className="flex flex-col items-center gap-2 text-center">
+                                {title && (
+                                    <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                                        {title}
+                                    </h1>
+                                )}
+                                {description && (
+                                    <p className="text-sm text-balance text-muted-foreground">
+                                        {description}
+                                    </p>
+                                )}
+                            </div>
+                        )}
 
-                    <div>{children}</div>
+                        <div>{children}</div>
+                    </div>
                 </div>
             </div>
         </div>
