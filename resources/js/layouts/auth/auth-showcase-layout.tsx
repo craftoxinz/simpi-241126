@@ -4,20 +4,23 @@ import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
+import pineForestMorningImage from '../../../images/auth/pine-forest-morning.webp';
+import starryRidgeCampImage from '../../../images/auth/starry-ridge-camp.webp';
+import volcanoSummitRidgeImage from '../../../images/auth/volcano-summit-ridge.webp';
 
 const showcaseSlides = [
     {
-        image: '/images/auth/starry-ridge-camp.webp',
+        image: starryRidgeCampImage,
         alt: 'Tenda ekspedisi menyala hangat di punggungan gunung di atas lautan awan saat senja',
         caption: 'Abadikan Momen,\nRangkai Cerita di Puncak',
     },
     {
-        image: '/images/auth/pine-forest-morning.webp',
+        image: pineForestMorningImage,
         alt: 'Tenda kamping dan teko hangat di tengah hutan pinus berkabut saat matahari pagi',
         caption: 'Bersih, Terawat,\nSiap Setiap Pendakian',
     },
     {
-        image: '/images/auth/volcano-summit-ridge.webp',
+        image: volcanoSummitRidgeImage,
         alt: 'Pendaki berdiri di jalur punggungan kawah gunung menghadap lautan awan keemasan',
         caption: 'Perlengkapan Ultralight,\nJelajah Tanpa Batas',
     },

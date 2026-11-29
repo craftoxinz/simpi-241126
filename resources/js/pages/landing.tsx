@@ -16,6 +16,7 @@ import {
     TentTreeIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import ProgressiveImage from '@/components/progressive-image';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -37,6 +38,21 @@ import {
 } from '@/components/ui/navigation-menu';
 import { cn } from '@/lib/utils';
 import { dashboard, home, login, register } from '@/routes';
+import expeditionHikersImage from '../../images/landing/expedition-hikers.avif';
+import mapBriefingImage from '../../images/landing/map-briefing.avif';
+import mountainCampImage from '../../images/landing/mountain-camp.avif';
+import tentCheckImage from '../../images/landing/tent-check.avif';
+
+const heroImagePlaceholders = {
+    tentCheck:
+        'data:image/webp;base64,UklGRugAAABXRUJQVlA4INwAAACQBwCdASogACsAPt1cp02opKOiMBqoARAbiWYAnTlBVH5dg2HQyy+uKgHYaawpcEo1Qn9FCMWFYIuPy632BOku0dVOD8AA/vtUNR4RnBSP3D5PPrv5GW5ygSpj/8oyL0doTWS02HyNh42m9CLFTRGLjLV6+lxxyFvgt5DQOtNlzqlJyKavUGeeT2EVeDC1v6xnLviyO/Txvvrb+zaj4IP2nR7pHFCmo3ykGHMry2JDV5n9bMWIHQHosROSlVI2K6wgd4+k++ULmznNyTFHtuHojF577CTTjTP2QAAA',
+    mountainCamp:
+        'data:image/webp;base64,UklGRoAAAABXRUJQVlA4IHQAAAAwBQCdASogABIAPt1cpkyopSOiMAgBEBuJZQCsMtC0wA9r3LVTKmwoxg5ohzzHhihMQAD9+F7JiBtxKdkX5lWpH+mrTDxNIeI08BehLGEfB6HQWHT7KWZs/jUrDjl4bLJEZX25H8xCGQNljWXbXgOB8mAAAA==',
+    mapBriefing:
+        'data:image/webp;base64,UklGRr4AAABXRUJQVlA4ILIAAADQBQCdASogABgAPt1eqU6opKOiMBgIARAbiWoAnSE7iRXrw7lbeFLBIeeRtfpPF5aSlJz4ExOwAP7yWr8bTgT6NuNcEOlairjtzjDh2NWLZ9kq17bbYMOWfqV6r3L3bdE32wSh7SvyhJK6yqjptYaPDjKiwwe0R65BdG0e+7OcwnYBcF84p2EdYachhqeNSN5KksxXCR1YD1G6JO02KcQEiZRHyXlSK6Ulim1bZmfPgAAA',
+    expeditionHikers:
+        'data:image/webp;base64,UklGRvYAAABXRUJQVlA4IOoAAADwBwCdASogADkAPt1qqE6opqOiLBqpmRAbiUAWdncwwN/jWtkQfRDgs4+Z4w+buRAhkbZl+mDjxPVNCMOm6dAvJPQsh/t4P2QA/vcH5DLhd7Q8NButFlqqAy83uCOVmduWISbe9Ww5aMVHkw4tEvptuy1/FT9PlQssUuO9lQ1sfI6llCE6eQamHFfA+abJraKvcHQdwZi653sI+QJibXyRRDeVBxVpwVp6UfJGMICCy1EjzToQSnI3lc539ssHnzgU7Stgi+n2dg9zrXbSm/XwJhOLMwepLo5EXFxD7AlZ08C2L5W6WwUWAAA=',
+} as const;
 
 const navigationItems = [
     { label: 'Katalog', href: '#katalog' },
@@ -339,10 +355,14 @@ export default function Landing() {
                                     className="relative min-h-[300px] flex-1 justify-end"
                                 >
                                     <div className="pointer-events-none absolute inset-0">
-                                        <img
-                                            src="/images/landing/tent-check.avif"
+                                        <ProgressiveImage
+                                            src={tentCheckImage}
+                                            placeholder={
+                                                heroImagePlaceholders.tentCheck
+                                            }
                                             alt="Petugas mengecek pasak dan tali tenda ekspedisi"
-                                            className="size-full object-cover"
+                                            width={896}
+                                            height={1200}
                                         />
                                         <div className="absolute inset-0 bg-linear-to-t from-black/35 via-transparent to-transparent" />
                                     </div>
@@ -364,10 +384,15 @@ export default function Landing() {
                                     className="relative min-h-[270px] justify-end sm:min-h-[295px]"
                                 >
                                     <div className="pointer-events-none absolute inset-0">
-                                        <img
-                                            src="/images/landing/mountain-camp.avif"
+                                        <ProgressiveImage
+                                            src={mountainCampImage}
+                                            placeholder={
+                                                heroImagePlaceholders.mountainCamp
+                                            }
                                             alt="Tenda ekspedisi di punggung gunung saat matahari terbenam"
-                                            className="size-full object-cover"
+                                            width={1376}
+                                            height={768}
+                                            fetchPriority="high"
                                         />
                                         <div className="absolute inset-0 bg-linear-to-t from-black/30 via-transparent to-transparent" />
                                     </div>
@@ -417,10 +442,14 @@ export default function Landing() {
                                         className="relative min-h-[220px] justify-end"
                                     >
                                         <div className="pointer-events-none absolute inset-0">
-                                            <img
-                                                src="/images/landing/map-briefing.avif"
+                                            <ProgressiveImage
+                                                src={mapBriefingImage}
+                                                placeholder={
+                                                    heroImagePlaceholders.mapBriefing
+                                                }
                                                 alt="Tim pendaki mempelajari peta rute dan navigasi"
-                                                className="size-full object-cover"
+                                                width={1200}
+                                                height={896}
                                             />
                                             <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/20 to-transparent" />
                                         </div>
@@ -437,10 +466,14 @@ export default function Landing() {
                             <div className="lg:col-span-3">
                                 <Card className="relative h-full min-h-[400px] justify-between lg:min-h-[535px]">
                                     <div className="pointer-events-none absolute inset-0">
-                                        <img
-                                            src="/images/landing/expedition-hikers.avif"
+                                        <ProgressiveImage
+                                            src={expeditionHikersImage}
+                                            placeholder={
+                                                heroImagePlaceholders.expeditionHikers
+                                            }
                                             alt="Rombongan pendaki menelusuri jalur punggungan gunung di atas lautan awan"
-                                            className="size-full object-cover"
+                                            width={768}
+                                            height={1376}
                                         />
                                         <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-black/10" />
                                     </div>
