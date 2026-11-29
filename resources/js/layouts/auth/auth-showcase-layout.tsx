@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { ArrowRightIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import ProgressiveImage from '@/components/progressive-image';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
@@ -11,16 +12,22 @@ import volcanoSummitRidgeImage from '../../../images/auth/volcano-summit-ridge.w
 const showcaseSlides = [
     {
         image: starryRidgeCampImage,
+        placeholder:
+            'data:image/webp;base64,UklGRqoAAABXRUJQVlA4IJ4AAACwBQCdASogACsAPt1cpEyopSOiMBqqqRAbiWIAwoA6en8wZDrD0SvROFNqDi/2wUCgXAYkI8AA/vQpKshnbCywM2H92dotMvf9etLZsjgVWQt+VoPHB6vt9qWy+IdLa9Haqku0FeTJr87yjbl3JAgJHckmolVPnRuQxebdR62OataBbZtd4Tqcs4wG0GeBXFGH8oCuC1F7nUURCAAAAA==',
         alt: 'Tenda ekspedisi menyala hangat di punggungan gunung di atas lautan awan saat senja',
         caption: 'Abadikan Momen,\nRangkai Cerita di Puncak',
     },
     {
         image: pineForestMorningImage,
+        placeholder:
+            'data:image/webp;base64,UklGRtQAAABXRUJQVlA4IMgAAADwBgCdASogACsAPt1oqVEopaOipWsxEBuJYwDMT2l9lgXBux6b5x+BH50OaKG2q3h0AURXlT/GwEv5Uef6ikTAAPz+RdtiYs+DTulEZ99z3ckTCPhk7UKMID1w4QXo5dcCRvFAR2jVEx3FwfsH6jxvYmkdO8UCm/bgSWcAp5fUDHzKFopb8KgT5XSvsifKFaOR09wZw06srxtEnK8iJvDvZB1Rc4WymiMQKUCRUerZjb/CgJAkCFn1EKuI0Ps0aQhugN2qAp8AAA==',
         alt: 'Tenda kamping dan teko hangat di tengah hutan pinus berkabut saat matahari pagi',
         caption: 'Bersih, Terawat,\nSiap Setiap Pendakian',
     },
     {
         image: volcanoSummitRidgeImage,
+        placeholder:
+            'data:image/webp;base64,UklGRtYAAABXRUJQVlA4IMoAAABQBgCdASogACsAPt1Wpk0opCOiMBqqqRAbiUAWHYpGc8fKVNl/eKHQ0/IFL75MnLQKT7qCEe0wrRX6QAD++Gf1ZzrHqs2ULFXDQVQhJqmEaO2x2U8Il7evtRlBShrCekv+ObxguIJErIk3vWVyLWuP17fs4BeXWrHdqNsRI1uavwo0GW+qvsmoCQI1j3h+wmS8KguW6svOALw0L0GrAm54AP0Du5a76e56nHcUT6VyfCxQD5bbY2MuUxNbI2MmRviPWzqrZwAAAAAA',
         alt: 'Pendaki berdiri di jalur punggungan kawah gunung menghadap lautan awan keemasan',
         caption: 'Perlengkapan Ultralight,\nJelajah Tanpa Batas',
     },
@@ -81,15 +88,16 @@ export default function AuthShowcaseLayout({
             <div className="mx-auto my-auto grid w-full max-w-6xl grid-cols-1 items-center gap-10 py-8 lg:my-0 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:gap-12 lg:py-0 xl:max-w-[1220px] xl:gap-16">
                 <div className="relative hidden h-[min(84svh,720px)] min-h-[560px] w-full max-w-[550px] flex-col justify-between justify-self-center overflow-hidden rounded-3xl bg-neutral-950 p-8 text-white lg:flex">
                     {showcaseSlides.map((slide, index) => (
-                        <img
+                        <ProgressiveImage
                             key={slide.image}
                             src={slide.image}
+                            placeholder={slide.placeholder}
                             alt={slide.alt}
                             width={1344}
                             height={1800}
-                            decoding="async"
-                            className={cn(
-                                'pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-700',
+                            fetchPriority={index === 0 ? 'high' : undefined}
+                            containerClassName={cn(
+                                'pointer-events-none absolute inset-0 bg-neutral-950 transition-opacity duration-700',
                                 index === activeSlide
                                     ? 'opacity-100'
                                     : 'opacity-0',
