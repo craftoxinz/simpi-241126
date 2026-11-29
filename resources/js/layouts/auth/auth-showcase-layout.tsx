@@ -1,9 +1,11 @@
-import { Link } from '@inertiajs/react';
+import type { VisitOptions } from '@inertiajs/core';
+import { Link, router, usePage } from '@inertiajs/react';
 import { ArrowRightIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ProgressiveImage from '@/components/progressive-image';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import { home } from '@/routes';
+import { home, login, register } from '@/routes';
 import type { AuthLayoutProps } from '@/types';
 import pineForestMorningImage from '../../../images/auth/pine-forest-morning.webp';
 import starryRidgeCampImage from '../../../images/auth/starry-ridge-camp.webp';
@@ -38,7 +40,10 @@ export default function AuthShowcaseLayout({
     title,
     description,
 }: AuthLayoutProps) {
+    const { component } = usePage();
     const [activeSlide, setActiveSlide] = useState(0);
+
+    const activeTab = component === 'auth/register' ? 'register' : 'login';
 
     useEffect(() => {
         const timer = window.setInterval(() => {
@@ -49,6 +54,31 @@ export default function AuthShowcaseLayout({
     }, []);
 
     const currentSlide = showcaseSlides[activeSlide];
+
+    const handleTabChange = (value: unknown) => {
+        if (value === activeTab) {
+            return;
+        }
+
+        const visitOptions = {
+            preserveScroll: true,
+            replace: true,
+        } satisfies VisitOptions;
+
+        if (value === 'login') {
+            router.visit(login(), visitOptions);
+        } else if (value === 'register') {
+            router.visit(register(), visitOptions);
+        }
+    };
+
+    const prefetchTab = (tab: 'login' | 'register') => {
+        if (activeTab === tab) {
+            return;
+        }
+
+        router.prefetch(tab === 'login' ? login() : register());
+    };
 
     return (
         <div className="flex min-h-svh w-full flex-col bg-background p-4 sm:p-5">
@@ -194,7 +224,40 @@ export default function AuthShowcaseLayout({
                             </div>
                         )}
 
-                        <div>{children}</div>
+                        <Tabs
+                            value={activeTab}
+                            onValueChange={handleTabChange}
+                            className="gap-6"
+                        >
+                            <TabsList
+                                variant="line"
+                                className="w-full gap-0 border-b border-border p-0"
+                            >
+                                <TabsTrigger
+                                    value="login"
+                                    onMouseEnter={() => prefetchTab('login')}
+                                    onFocus={() => prefetchTab('login')}
+                                    className="h-full rounded-none pb-2 group-data-horizontal/tabs:after:-bottom-0.5"
+                                >
+                                    Masuk
+                                </TabsTrigger>
+                                <TabsTrigger
+                                    value="register"
+                                    onMouseEnter={() => prefetchTab('register')}
+                                    onFocus={() => prefetchTab('register')}
+                                    className="h-full rounded-none pb-2 group-data-horizontal/tabs:after:-bottom-0.5"
+                                >
+                                    Daftar
+                                </TabsTrigger>
+                            </TabsList>
+
+                            <TabsContent value="login">
+                                {activeTab === 'login' ? children : null}
+                            </TabsContent>
+                            <TabsContent value="register">
+                                {activeTab === 'register' ? children : null}
+                            </TabsContent>
+                        </Tabs>
                     </div>
                 </div>
             </div>
