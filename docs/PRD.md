@@ -4,9 +4,9 @@
 
 |                         |                       |
 | ----------------------- | --------------------- |
-| **Versi**               | 0.2 (Draft)           |
+| **Versi**               | 0.3 (Draft)           |
 | **Dibuat**              | 27 November 2026      |
-| **Terakhir diperbarui** | 28 November 2026      |
+| **Terakhir diperbarui** | 30 November 2026      |
 | **Pembuat**             | Randie Syaeful Azahli |
 | **Status**              | Draft                 |
 
@@ -82,7 +82,7 @@ Minat camping di Bandung dan sekitarnya (Lembang, Ciwidey, Bandung Selatan) mend
 
 Mahasiswa atau masyarakat urban yang membutuhkan alat camping untuk kegiatan outdoor. Kebutuhannya: cek ketersediaan sendiri, melihat kondisi alat sebelum booking, booking tanpa menunggu balasan chat, mendapat bukti transaksi serta kepastian status DP, dan membaca ulasan penyewa lain.
 
-Kasir, petugas gudang, dan pemilik/manager toko disebut bersama sebagai **staf**. Pembagian hak akses ketiganya ada di bagian 6.12.
+Kasir, petugas gudang, pemilik/manager toko, dan admin (super admin) disebut bersama sebagai **staf/pengelola**. Pembagian hak aksesnya ada di bagian 6.12.
 
 ### 4.2 Kasir
 
@@ -94,9 +94,13 @@ Mengelola alat fisik. Kebutuhannya: serah terima dan pengembalian yang cepat lew
 
 ### 4.4 Pemilik/Manager Toko
 
-Penanggung jawab usaha. Kebutuhannya: mengawasi seluruh pesanan, mencatat pengeluaran, melihat laporan keuangan (surplus/defisit), mengelola akun staf, dan memiliki akses ke seluruh fitur.
+Penanggung jawab usaha. Kebutuhannya: mengawasi seluruh pesanan, mencatat pengeluaran, melihat laporan keuangan (surplus/defisit), dan mengelola operasional usaha.
 
-### 4.5 Sistem (Layanan Pendukung)
+### 4.5 Admin (Super Admin)
+
+Pengelola sistem dengan akses penuh ke seluruh fitur aplikasi, termasuk pembuatan, perubahan peran, dan penonaktifan akun staf.
+
+### 4.6 Sistem (Layanan Pendukung)
 
 Bukan aktor manusia. Sistem bertugas generate QR-Code, membaca QR lewat kamera, mengunci ketersediaan saat booking dibuat dan melepasnya saat booking dibatalkan, ditolak, atau tidak diproses kasir dalam 7 x 24 jam, serta merekap data transaksi.
 
@@ -112,7 +116,7 @@ Bukan aktor manusia. Sistem bertugas generate QR-Code, membaca QR lewat kamera, 
 - Pencatatan keuangan sederhana: pemasukan, pengeluaran, denda/ganti rugi, dan laporan surplus/defisit bulanan.
 - Ulasan per alat dari penyewa (rating dan komentar singkat).
 - Halaman beranda (landing page) publik dengan konten profil usaha yang statis.
-- Autentikasi staf dengan tiga peran tetap (kasir, petugas gudang, pemilik/manager) dan pembatasan hak akses per peran.
+- Autentikasi staf/pengelola dengan peran tetap (admin sebagai super admin, kasir, petugas gudang, pemilik/manager) dan pembatasan hak akses per peran.
 
 ### 5.2 Di Luar Lingkup (Tahap Lanjutan)
 
@@ -246,33 +250,33 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = nice-to-have.
 
 | ID      | Requirement                                                                                                                  | Prioritas |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------- | --------- |
-| FR-12.1 | Staf (kasir, petugas gudang, pemilik/manager) dapat login dan logout                                                         | P0        |
-| FR-12.2 | Setiap akun staf memiliki tepat satu peran: kasir, petugas gudang, atau pemilik/manager                                      | P0        |
+| FR-12.1 | Staf/pengelola (admin, kasir, petugas gudang, pemilik/manager) dapat login dan logout                                        | P0        |
+| FR-12.2 | Setiap akun staf/pengelola memiliki tepat satu peran: admin (super admin), kasir, petugas gudang, atau pemilik/manager       | P0        |
 | FR-12.3 | Halaman dan aksi dashboard hanya dapat diakses sesuai matriks hak akses di bawah; akses di luar peran ditolak di sisi server | P0        |
-| FR-12.4 | Pemilik/manager dapat menambah, menonaktifkan, dan menetapkan peran akun staf                                                | P0        |
+| FR-12.4 | Admin (dan pemilik/manager sesuai kebijakan) dapat menambah, menonaktifkan, dan menetapkan peran akun staf                   | P0        |
 | FR-12.5 | Penyewa wajib registrasi akun (nama, email, nomor WhatsApp, dan kata sandi) dan login sebelum membuat booking (BR-05)        | P0        |
 | FR-12.6 | Penyewa dapat login, logout, dan mengatur ulang kata sandi                                                                   | P1        |
 
 **Matriks hak akses (asumsi awal, lihat Open Question 6):**
 
-| Fitur / Aksi                                                                               | Kasir | Petugas Gudang | Pemilik/Manager |
-| ------------------------------------------------------------------------------------------ | :---: | :------------: | :-------------: |
-| Melihat daftar dan detail pesanan                                                          |   ✓   |       ✓        |        ✓        |
-| Menerima atau menolak booking, dan memutuskan pengajuan pembatalan (FR-02.6, FR-02.8)      |   ✓   |       –        |        ✓        |
-| Mengonfirmasi DP dan pelunasan (FR-04)                                                     |   ✓   |       –        |        ✓        |
-| Mencatat jaminan KTP, penerimaan dan pengembalian (FR-08.8)                                |   ✓   |       –        |        ✓        |
-| Mencatat denda dan ganti rugi (FR-13.2)                                                    |   ✓   |       –        |        ✓        |
-| Scan QR serah terima dan pengembalian (FR-08)                                              |   –   |       ✓        |        ✓        |
-| Mencatat kondisi unit saat pengembalian (FR-09.2)                                          |   –   |       ✓        |        ✓        |
-| Melihat riwayat pemakaian unit (FR-09.1)                                                   |   ✓   |       ✓        |        ✓        |
-| Mengelola alat, unit, foto, dan mencetak QR (FR-06, FR-07)                                 |   –   |       ✓        |        ✓        |
-| Melihat daftar pelanggan dan riwayatnya (FR-11.2)                                          |   ✓   |       –        |        ✓        |
-| Mencatat dan mengubah pengeluaran (FR-13.3)                                                |   –   |       –        |        ✓        |
-| Mencatat harga beli unit (FR-13.9)                                                         |   –   |       –        |        ✓        |
-| Laporan pendapatan, alat terlaris, dan laporan keuangan (FR-10, FR-13.5, FR-13.6, FR-13.8) |   –   |       –        |        ✓        |
-| Ringkasan keuangan di dashboard (FR-05.2)                                                  |   –   |       –        |        ✓        |
-| Menyembunyikan ulasan (FR-14.6)                                                            |   –   |       –        |        ✓        |
-| Mengelola akun staf (FR-12.4)                                                              |   –   |       –        |        ✓        |
+| Fitur / Aksi                                                                               | Admin | Kasir | Petugas Gudang | Pemilik/Manager |
+| ------------------------------------------------------------------------------------------ | :---: | :---: | :------------: | :-------------: |
+| Melihat daftar dan detail pesanan                                                          |   ✓   |   ✓   |       ✓        |        ✓        |
+| Menerima atau menolak booking, dan memutuskan pengajuan pembatalan (FR-02.6, FR-02.8)      |   ✓   |   ✓   |       –        |        ✓        |
+| Mengonfirmasi DP dan pelunasan (FR-04)                                                     |   ✓   |   ✓   |       –        |        ✓        |
+| Mencatat jaminan KTP, penerimaan dan pengembalian (FR-08.8)                                |   ✓   |   ✓   |       –        |        ✓        |
+| Mencatat denda dan ganti rugi (FR-13.2)                                                    |   ✓   |   ✓   |       –        |        ✓        |
+| Scan QR serah terima dan pengembalian (FR-08)                                              |   ✓   |   –   |       ✓        |        ✓        |
+| Mencatat kondisi unit saat pengembalian (FR-09.2)                                          |   ✓   |   –   |       ✓        |        ✓        |
+| Melihat riwayat pemakaian unit (FR-09.1)                                                   |   ✓   |   ✓   |       ✓        |        ✓        |
+| Mengelola alat, unit, foto, dan mencetak QR (FR-06, FR-07)                                 |   ✓   |   –   |       ✓        |        ✓        |
+| Melihat daftar pelanggan dan riwayatnya (FR-11.2)                                          |   ✓   |   ✓   |       –        |        ✓        |
+| Mencatat dan mengubah pengeluaran (FR-13.3)                                                |   ✓   |   –   |       –        |        ✓        |
+| Mencatat harga beli unit (FR-13.9)                                                         |   ✓   |   –   |       –        |        ✓        |
+| Laporan pendapatan, alat terlaris, dan laporan keuangan (FR-10, FR-13.5, FR-13.6, FR-13.8) |   ✓   |   –   |       –        |        ✓        |
+| Ringkasan keuangan di dashboard (FR-05.2)                                                  |   ✓   |   –   |       –        |        ✓        |
+| Menyembunyikan ulasan (FR-14.6)                                                            |   ✓   |   –   |       –        |        ✓        |
+| Mengelola akun staf (FR-12.4)                                                              |   ✓   |   –   |       –        |        ✓        |
 
 ### 6.13 Pencatatan Keuangan (FR-13)
 
@@ -361,28 +365,12 @@ Halaman awal situs yang memperkenalkan usaha kepada calon penyewa. Isi profil us
 3. Ulasan tampil di halaman detail alat dan memperbarui rating rata-rata.
 4. Pemilik/manager dapat menyembunyikan ulasan yang tidak pantas.
 
-## 8. Model Data (Konseptual)
+## 8. Model Data dan Database
 
-| Entitas             | Atribut utama                                                                                                                | Relasi                                          |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| **User**            | id, nama, email, role (kasir/petugas_gudang/pemilik_manager/penyewa), kontak, aktif                                          | punya banyak Booking                            |
-| **Category**        | id, nama                                                                                                                     | punya banyak Equipment                          |
-| **Equipment**       | id, category_id, nama, deskripsi, kapasitas, harga_per_hari, foto                                                            | punya banyak Unit, Review                       |
-| **EquipmentUnit**   | id, equipment_id, kode_unit (unik), qr_payload, status, kondisi, harga_beli (opsional)                                       | punya banyak UnitEvent, FinancialRecord         |
-| **Booking**         | id, user_id, tanggal_mulai, tanggal_selesai, total_harga, status, status_pelunasan, invoice_no, dibuat_pada                  | punya banyak BookingItem, satu DP, satu Jaminan |
-| **BookingItem**     | id, booking_id, equipment_id, unit_id (nullable sampai serah terima), qty, harga                                             | milik Booking; punya satu Review (opsional)     |
-| **DP**              | id, booking_id, jumlah, bukti_pembayaran (opsional), status (belum dibayar/menunggu verifikasi/terkonfirmasi/dikembalikan)   | milik Booking                                   |
-| **Jaminan**         | id, booking_id, jenis (KTP), status (diterima/dikembalikan), waktu_diterima, waktu_dikembalikan, staf_id                     | milik Booking                                   |
-| **UnitEvent**       | id, unit_id, booking_id, tipe (handover/return), kondisi, catatan, waktu, staf_id                                            | milik EquipmentUnit                             |
-| **FinancialRecord** | id, tipe (pemasukan/pengeluaran), kategori, nominal, tanggal, keterangan, booking_id (nullable), unit_id (nullable), staf_id | opsional milik Booking dan EquipmentUnit        |
-| **Review**          | id, booking_item_id (unik), equipment_id, user_id, rating (1–5), komentar, disembunyikan (boolean), waktu                    | milik BookingItem dan Equipment                 |
+Model data dan skema database (tabel, kolom, relasi, indeks, dan aturan data) dijelaskan terpisah di [DATABASE.md](DATABASE.md). Dokumen ini hanya memuat kebutuhan dan aturan bisnisnya:
 
-Aturan data penting:
-
-- `kode_unit` harus unik dan stabil karena dicetak di QR.
-- Pengecekan bentrok jadwal dilakukan di level database/transaksi, bukan hanya di UI.
-- Satu BookingItem hanya punya satu Review (batasan data untuk BR-15).
-- Aturan bisnis yang memengaruhi data (status booking, pencatatan keuangan, ulasan) ada di bagian 11.
+- Aturan bisnis yang memengaruhi data (status booking, pencatatan keuangan, ulasan, hak akses) ada di bagian 11.
+- Persyaratan integritas data ada di NFR-01 (tidak ada dobel booking) dan NFR-09 (nominal uang disimpan dengan tipe yang akurat).
 
 ## 9. Requirements Non-Fungsional
 
