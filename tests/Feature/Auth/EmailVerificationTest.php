@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
@@ -26,8 +27,8 @@ test('unverified users are redirected to the email verification prompt', functio
     $response->assertRedirect(route('verification.notice'));
 });
 
-test('email can be verified', function () {
-    $user = User::factory()->unverified()->create();
+test('email can be verified and redirects to role dashboard', function (UserRole $role, string $expectedRoute) {
+    $user = User::factory()->unverified()->create(['role' => $role]);
 
     Event::fake();
 
@@ -42,8 +43,14 @@ test('email can be verified', function () {
     Event::assertDispatched(Verified::class);
 
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
-    $response->assertRedirect(route('dashboard', absolute: false).'?verified=1');
-});
+    $response->assertRedirect(route($expectedRoute, absolute: false).'?verified=1');
+})->with([
+    'admin' => [UserRole::Admin, 'admin.dashboard'],
+    'customer' => [UserRole::Customer, 'customer.dashboard'],
+    'cashier' => [UserRole::Cashier, 'staff.cashier.dashboard'],
+    'warehouse staff' => [UserRole::WarehouseStaff, 'staff.warehouse.dashboard'],
+    'owner manager' => [UserRole::OwnerManager, 'staff.owner.dashboard'],
+]);
 
 test('email is not verified with invalid hash', function () {
     $user = User::factory()->unverified()->create();
@@ -87,7 +94,7 @@ test('verified user is redirected to dashboard from verification prompt', functi
     $response = $this->actingAs($user)->get(route('verification.notice'));
 
     Event::assertNotDispatched(Verified::class);
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('customer.dashboard', absolute: false));
 });
 
 test('already verified user visiting verification link is redirected without firing event again', function () {
@@ -102,7 +109,7 @@ test('already verified user visiting verification link is redirected without fir
     );
 
     $this->actingAs($user)->get($verificationUrl)
-        ->assertRedirect(route('dashboard', absolute: false).'?verified=1');
+        ->assertRedirect(route('customer.dashboard', absolute: false).'?verified=1');
 
     Event::assertNotDispatched(Verified::class);
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();

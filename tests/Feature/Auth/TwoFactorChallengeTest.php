@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -33,3 +34,27 @@ test('two factor challenge can be rendered', function () {
             ->component('auth/two-factor-challenge'),
         );
 });
+
+test('two factor challenge redirects users to their role destination', function (UserRole $role, string $expectedRoute) {
+    Features::twoFactorAuthentication([
+        'confirm' => true,
+        'confirmPassword' => true,
+    ]);
+
+    $user = User::factory()->withTwoFactor()->create(['role' => $role]);
+
+    $this->post(route('login'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ]);
+
+    $response = $this->post(route('two-factor.login.store'), [
+        'recovery_code' => 'recovery-code-1',
+    ]);
+
+    $this->assertAuthenticatedAs($user);
+    $response->assertRedirect(route($expectedRoute, absolute: false));
+})->with([
+    'warehouse staff' => [UserRole::WarehouseStaff, 'staff.warehouse.dashboard'],
+    'cashier' => [UserRole::Cashier, 'staff.cashier.dashboard'],
+]);
