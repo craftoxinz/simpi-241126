@@ -19,10 +19,10 @@ import {
     type PaginatedData,
 } from '@/components/data-table-pagination';
 import {
-    StaffFormDialog,
+    StaffFormSheet,
     type RoleOption,
     type StaffMember,
-} from '@/components/staff/staff-form-dialog';
+} from '@/components/staff/staff-form-sheet';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -98,7 +98,7 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
     const [roleFilter, setRoleFilter] = useState(filters.role || 'all');
     const [statusFilter, setStatusFilter] = useState(filters.status || 'all');
 
-    const [formDialogOpen, setFormDialogOpen] = useState(false);
+    const [formSheetOpen, setFormSheetOpen] = useState(false);
     const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
 
     const [statusTarget, setStatusTarget] = useState<StaffMember | null>(null);
@@ -237,12 +237,12 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
 
     const handleOpenCreate = () => {
         setEditingStaff(null);
-        setFormDialogOpen(true);
+        setFormSheetOpen(true);
     };
 
     const handleOpenEdit = (member: StaffMember) => {
         setEditingStaff(member);
-        setFormDialogOpen(true);
+        setFormSheetOpen(true);
     };
 
     const handleConfirmToggleStatus = () => {
@@ -564,9 +564,9 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
                 />
             </div>
 
-            <StaffFormDialog
-                open={formDialogOpen}
-                onOpenChange={setFormDialogOpen}
+            <StaffFormSheet
+                open={formSheetOpen}
+                onOpenChange={setFormSheetOpen}
                 staff={editingStaff}
                 roleOptions={roleOptions}
                 isEditingSelf={
