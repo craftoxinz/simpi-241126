@@ -2,11 +2,11 @@ import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useEffect } from 'react';
 import StaffController from '@/actions/App/Http/Controllers/StaffController';
+import { FormLabel } from '@/components/form-label';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -148,7 +148,9 @@ export function StaffFormSheet({
                 >
                     <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="staff-name">Nama lengkap</Label>
+                            <FormLabel htmlFor="staff-name" required>
+                                Nama lengkap
+                            </FormLabel>
                             <Input
                                 id="staff-name"
                                 name="name"
@@ -165,7 +167,9 @@ export function StaffFormSheet({
                         </div>
 
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="staff-email">Alamat email</Label>
+                            <FormLabel htmlFor="staff-email" required>
+                                Alamat email
+                            </FormLabel>
                             <Input
                                 id="staff-email"
                                 type="email"
@@ -182,7 +186,9 @@ export function StaffFormSheet({
                         </div>
 
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="staff-phone">No. Telepon</Label>
+                            <FormLabel htmlFor="staff-phone" optional>
+                                No. Telepon
+                            </FormLabel>
                             <Input
                                 id="staff-phone"
                                 type="tel"
@@ -201,7 +207,9 @@ export function StaffFormSheet({
                         </div>
 
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="staff-role">Peran</Label>
+                            <FormLabel htmlFor="staff-role" required>
+                                Peran
+                            </FormLabel>
                             <Select
                                 items={selectItems}
                                 value={form.data.role}
@@ -241,11 +249,13 @@ export function StaffFormSheet({
                         </div>
 
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="staff-password">
-                                {isEditing
-                                    ? 'Kata sandi baru (opsional)'
-                                    : 'Kata sandi'}
-                            </Label>
+                            <FormLabel
+                                htmlFor="staff-password"
+                                required={!isEditing}
+                                optional={isEditing}
+                            >
+                                {isEditing ? 'Kata sandi baru' : 'Kata sandi'}
+                            </FormLabel>
                             <PasswordInput
                                 id="staff-password"
                                 name="password"
@@ -266,9 +276,17 @@ export function StaffFormSheet({
                         </div>
 
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="staff-password-confirmation">
+                            <FormLabel
+                                htmlFor="staff-password-confirmation"
+                                required={
+                                    !isEditing || form.data.password.length > 0
+                                }
+                                optional={
+                                    isEditing && form.data.password.length === 0
+                                }
+                            >
                                 Konfirmasi kata sandi
-                            </Label>
+                            </FormLabel>
                             <PasswordInput
                                 id="staff-password-confirmation"
                                 name="password_confirmation"
