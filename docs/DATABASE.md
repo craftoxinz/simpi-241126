@@ -86,12 +86,14 @@ Mendukung: FR-11, FR-12.
 
 ### 3.2 `categories`
 
-| Kolom                      | Tipe                | Null | Keterangan                                               |
-| -------------------------- | ------------------- | :--: | -------------------------------------------------------- |
-| `id`                       | bigint unsigned, PK |      |                                                          |
-| `name`                     | string(100), unik   |      | Tenda, Carrier & Tas, Memasak, Pendakian, dan seterusnya |
-| `slug`                     | string(120), unik   |      |                                                          |
-| `created_at`, `updated_at` | timestamp           |  ✓   |                                                          |
+| Kolom                      | Tipe                | Null | Keterangan                                                                              |
+| -------------------------- | ------------------- | :--: | --------------------------------------------------------------------------------------- |
+| `id`                       | bigint unsigned, PK |      |                                                                                         |
+| `name`                     | string(255), unik   |      | Tenda, Carrier & Tas, Memasak, Pendakian, dan seterusnya (panjang dibatasi di validasi) |
+| `slug`                     | string(255), unik   |      | Panjang karakter dibatasi di validasi request                                           |
+| `description`              | text                |  ✓   | Deskripsi singkat kategori (opsional)                                                   |
+| `icon`                     | string(255)         |  ✓   | Nama atau identifier ikon kategori untuk tampilan katalog/UI (opsional)                 |
+| `created_at`, `updated_at` | timestamp           |  ✓   |                                                                                         |
 
 Mendukung: FR-01.4.
 
