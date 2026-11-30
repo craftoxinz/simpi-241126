@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePage } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
@@ -18,6 +18,10 @@ type Props = {
 };
 
 export default function Login({ status, canResetPassword }: Props) {
+    const { errors: pageErrors } = usePage<{
+        errors: Record<string, string>;
+    }>().props;
+
     return (
         <>
             <Head title="Masuk" />
@@ -48,7 +52,9 @@ export default function Login({ status, canResetPassword }: Props) {
                                     autoComplete="email"
                                     placeholder="nama@email.com"
                                 />
-                                <InputError message={errors.email} />
+                                <InputError
+                                    message={errors.email ?? pageErrors.email}
+                                />
                             </div>
 
                             <div className="grid gap-2">

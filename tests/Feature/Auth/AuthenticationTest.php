@@ -3,8 +3,11 @@
 use App\Enums\UserRole;
 use App\Models\User;
 use Database\Seeders\UserSeeder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
+use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\Passkeys;
 
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
@@ -116,4 +119,82 @@ test('users are rate limited', function () {
     ]);
 
     $response->assertTooManyRequests();
+});
+
+test('inactive users can not authenticate with password', function (UserRole $role) {
+    $user = User::factory()->inactive()->create([
+        'role' => $role,
+    ]);
+
+    $response = $this->from(route('login'))->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ]);
+
+    $this->assertGuest();
+    $response->assertRedirect(route('login'));
+    $response->assertSessionHasErrors([
+        'email' => 'Akun Anda telah dinonaktifkan. Silakan hubungi administrator.',
+    ]);
+})->with([
+    'cashier' => [UserRole::Cashier],
+    'warehouse staff' => [UserRole::WarehouseStaff],
+    'owner manager' => [UserRole::OwnerManager],
+    'customer' => [UserRole::Customer],
+]);
+
+test('inactive users with two factor enabled are blocked before two factor challenge', function () {
+    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
+
+    Features::twoFactorAuthentication([
+        'confirm' => true,
+        'confirmPassword' => true,
+    ]);
+
+    $user = User::factory()->withTwoFactor()->inactive()->cashier()->create();
+
+    $response = $this->from(route('login'))->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ]);
+
+    $this->assertGuest();
+    $response->assertRedirect(route('login'));
+    $response->assertSessionMissing('login.id');
+    $response->assertSessionHasErrors('email');
+});
+
+test('passkey login authorization blocks inactive users and allows active users', function () {
+    $activeUser = User::factory()->cashier()->create();
+    $inactiveUser = User::factory()->cashier()->inactive()->create();
+
+    $activePasskey = new Passkey;
+    $activePasskey->setRelation('user', $activeUser);
+
+    $inactivePasskey = new Passkey;
+    $inactivePasskey->setRelation('user', $inactiveUser);
+
+    $request = Request::create('/passkeys/login', 'POST');
+
+    expect(Passkeys::allowsLogin($request, $activePasskey))->toBeTrue()
+        ->and(Passkeys::allowsLogin($request, $inactivePasskey))->toBeFalse();
+});
+
+test('authenticated users whose account is deactivated are logged out on next request', function () {
+    $user = User::factory()->cashier()->create();
+
+    $this->actingAs($user)
+        ->get(route('staff.cashier.dashboard'))
+        ->assertOk();
+
+    $user->update(['is_active' => false]);
+
+    $response = $this->actingAs($user->fresh())
+        ->get(route('staff.cashier.dashboard'));
+
+    $this->assertGuest();
+    $response->assertRedirect(route('login'));
+    $response->assertSessionHasErrors([
+        'email' => 'Akun Anda telah dinonaktifkan. Silakan hubungi administrator.',
+    ]);
 });
