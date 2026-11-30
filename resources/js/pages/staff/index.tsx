@@ -18,6 +18,7 @@ import {
     DataTablePagination,
     type PaginatedData,
 } from '@/components/data-table-pagination';
+import { RoleBadge } from '@/components/role-badge';
 import {
     StaffFormSheet,
     type RoleOption,
@@ -461,12 +462,10 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
                                                 {member.phone_number ?? '—'}
                                             </TableCell>
                                             <TableCell className="px-4 py-3.5">
-                                                <Badge
-                                                    variant="outline"
-                                                    className="px-2.5 text-muted-foreground"
-                                                >
-                                                    {member.role_label}
-                                                </Badge>
+                                                <RoleBadge
+                                                    role={member.role}
+                                                    label={member.role_label}
+                                                />
                                             </TableCell>
                                             <TableCell className="px-4 py-3.5">
                                                 <Badge

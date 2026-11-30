@@ -45,6 +45,21 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-role-admin: var(--role-admin);
+    --color-role-admin-foreground: var(--role-admin-foreground);
+    --color-role-admin-border: var(--role-admin-border);
+    --color-role-owner: var(--role-owner);
+    --color-role-owner-foreground: var(--role-owner-foreground);
+    --color-role-owner-border: var(--role-owner-border);
+    --color-role-cashier: var(--role-cashier);
+    --color-role-cashier-foreground: var(--role-cashier-foreground);
+    --color-role-cashier-border: var(--role-cashier-border);
+    --color-role-warehouse: var(--role-warehouse);
+    --color-role-warehouse-foreground: var(--role-warehouse-foreground);
+    --color-role-warehouse-border: var(--role-warehouse-border);
+    --color-role-customer: var(--role-customer);
+    --color-role-customer-foreground: var(--role-customer-foreground);
+    --color-role-customer-border: var(--role-customer-border);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -88,6 +103,21 @@
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
+    --role-admin: oklch(0.955 0.032 293);
+    --role-admin-foreground: oklch(0.432 0.213 292.759);
+    --role-admin-border: oklch(0.869 0.068 293.009);
+    --role-owner: oklch(0.962 0.059 95.617);
+    --role-owner-foreground: oklch(0.473 0.137 46.201);
+    --role-owner-border: oklch(0.879 0.119 88.248);
+    --role-cashier: oklch(0.951 0.026 236.824);
+    --role-cashier-foreground: oklch(0.443 0.11 240.79);
+    --role-cashier-border: oklch(0.828 0.081 230.318);
+    --role-warehouse: oklch(0.953 0.036 180.801);
+    --role-warehouse-foreground: oklch(0.437 0.078 188.216);
+    --role-warehouse-border: oklch(0.855 0.095 180.446);
+    --role-customer: oklch(0.967 0.003 264.542);
+    --role-customer-foreground: oklch(0.446 0.03 256.802);
+    --role-customer-border: oklch(0.872 0.01 258.338);
 }
 
 .dark {
@@ -123,6 +153,21 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+    --role-admin: oklch(0.283 0.101 291.089 / 45%);
+    --role-admin-foreground: oklch(0.811 0.111 293.571);
+    --role-admin-border: oklch(0.606 0.25 292.717 / 35%);
+    --role-owner: oklch(0.279 0.077 45.635 / 50%);
+    --role-owner-foreground: oklch(0.828 0.155 84.429);
+    --role-owner-border: oklch(0.769 0.188 70.08 / 35%);
+    --role-cashier: oklch(0.293 0.066 243.157 / 50%);
+    --role-cashier-foreground: oklch(0.789 0.134 230.318);
+    --role-cashier-border: oklch(0.685 0.169 237.323 / 35%);
+    --role-warehouse: oklch(0.277 0.046 192.524 / 50%);
+    --role-warehouse-foreground: oklch(0.777 0.132 181.912);
+    --role-warehouse-border: oklch(0.704 0.14 182.503 / 35%);
+    --role-customer: oklch(0.278 0.013 256.848 / 50%);
+    --role-customer-foreground: oklch(0.707 0.022 261.325);
+    --role-customer-border: oklch(0.551 0.027 264.364 / 35%);
 }
 
 @layer base {
