@@ -1,7 +1,8 @@
 import type { InertiaLinkProps } from '@inertiajs/react';
-import { LayoutGrid, Users } from 'lucide-react';
+import { LayoutGrid, Tags, Users } from 'lucide-react';
 import { home } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
+import { index as categoriesIndex } from '@/routes/categories';
 import { dashboard as customerDashboard } from '@/routes/customer';
 import { index as staffIndex } from '@/routes/staff';
 import { dashboard as cashierDashboard } from '@/routes/staff/cashier';
@@ -53,6 +54,17 @@ const navigationGroups: readonly NavGroup[] = [
                 href: customerDashboard(),
                 icon: LayoutGrid,
                 roles: ['customer'],
+            },
+        ],
+    },
+    {
+        label: 'Master Data',
+        items: [
+            {
+                title: 'Kategori Alat',
+                href: categoriesIndex(),
+                icon: Tags,
+                roles: ['admin', 'owner_manager', 'warehouse_staff'],
             },
         ],
     },
