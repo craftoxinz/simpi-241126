@@ -8,6 +8,11 @@ import { useId } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
+    Pagination,
+    PaginationContent,
+    PaginationItem,
+} from '@/components/ui/pagination';
+import {
     Select,
     SelectContent,
     SelectGroup,
@@ -116,44 +121,79 @@ export function DataTablePagination<T>({
                     {pagination.last_page}
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant="outline"
-                        size="icon-sm"
-                        disabled={isFirstPage || !pagination.first_page_url}
-                        onClick={() => onPageChange(pagination.first_page_url)}
-                    >
-                        <span className="sr-only">Halaman pertama</span>
-                        <ChevronsLeft />
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="icon-sm"
-                        disabled={!pagination.prev_page_url}
-                        onClick={() => onPageChange(pagination.prev_page_url)}
-                    >
-                        <span className="sr-only">Halaman sebelumnya</span>
-                        <ChevronLeft />
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="icon-sm"
-                        disabled={!pagination.next_page_url}
-                        onClick={() => onPageChange(pagination.next_page_url)}
-                    >
-                        <span className="sr-only">Halaman berikutnya</span>
-                        <ChevronRight />
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="icon-sm"
-                        disabled={isLastPage || !pagination.last_page_url}
-                        onClick={() => onPageChange(pagination.last_page_url)}
-                    >
-                        <span className="sr-only">Halaman terakhir</span>
-                        <ChevronsRight />
-                    </Button>
-                </div>
+                <Pagination
+                    aria-label="Navigasi halaman"
+                    className="mx-0 w-auto"
+                >
+                    <PaginationContent className="gap-2">
+                        <PaginationItem>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="icon-sm"
+                                disabled={
+                                    isFirstPage || !pagination.first_page_url
+                                }
+                                onClick={() =>
+                                    onPageChange(pagination.first_page_url)
+                                }
+                            >
+                                <span className="sr-only">Halaman pertama</span>
+                                <ChevronsLeft />
+                            </Button>
+                        </PaginationItem>
+                        <PaginationItem>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="icon-sm"
+                                disabled={!pagination.prev_page_url}
+                                onClick={() =>
+                                    onPageChange(pagination.prev_page_url)
+                                }
+                            >
+                                <span className="sr-only">
+                                    Halaman sebelumnya
+                                </span>
+                                <ChevronLeft />
+                            </Button>
+                        </PaginationItem>
+                        <PaginationItem>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="icon-sm"
+                                disabled={!pagination.next_page_url}
+                                onClick={() =>
+                                    onPageChange(pagination.next_page_url)
+                                }
+                            >
+                                <span className="sr-only">
+                                    Halaman berikutnya
+                                </span>
+                                <ChevronRight />
+                            </Button>
+                        </PaginationItem>
+                        <PaginationItem>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="icon-sm"
+                                disabled={
+                                    isLastPage || !pagination.last_page_url
+                                }
+                                onClick={() =>
+                                    onPageChange(pagination.last_page_url)
+                                }
+                            >
+                                <span className="sr-only">
+                                    Halaman terakhir
+                                </span>
+                                <ChevronsRight />
+                            </Button>
+                        </PaginationItem>
+                    </PaginationContent>
+                </Pagination>
             </div>
         </div>
     );
