@@ -238,3 +238,68 @@ test('authorized roles can delete a category', function (UserRole $role) {
     'owner manager' => [UserRole::OwnerManager],
     'warehouse staff' => [UserRole::WarehouseStaff],
 ]);
+
+test('categories index returns accurate summary stats unaffected by search filter', function () {
+    $owner = User::factory()->ownerManager()->create();
+
+    Category::factory()->create([
+        'name' => 'Tenda',
+        'slug' => 'tenda',
+        'description' => 'Tenda dome dan flysheet.',
+        'icon' => 'tent',
+        'created_at' => now(),
+    ]);
+
+    Category::factory()->create([
+        'name' => 'Carrier',
+        'slug' => 'carrier',
+        'description' => 'Tas gunung berbagai kapasitas.',
+        'icon' => null,
+        'created_at' => now()->subMonthNoOverflow(),
+    ]);
+
+    Category::factory()->create([
+        'name' => 'Penerangan',
+        'slug' => 'penerangan',
+        'description' => null,
+        'icon' => 'flashlight',
+        'created_at' => now()->subMonthsNoOverflow(2),
+    ]);
+
+    Category::factory()->create([
+        'name' => 'Aksesoris',
+        'slug' => 'aksesoris',
+        'description' => null,
+        'icon' => null,
+        'created_at' => now(),
+    ]);
+
+    $this->actingAs($owner)
+        ->get(route('categories.index', ['search' => 'tenda']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('categories/index')
+            ->has('categories.data', 1)
+            ->where('stats.total', 4)
+            ->where('stats.with_description', 2)
+            ->where('stats.with_icon', 2)
+            ->where('stats.complete', 1)
+            ->where('stats.added_this_month', 2)
+        );
+});
+
+test('categories index returns zeroed summary stats when no categories exist', function () {
+    $owner = User::factory()->ownerManager()->create();
+
+    $this->actingAs($owner)
+        ->get(route('categories.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('categories/index')
+            ->where('stats.total', 0)
+            ->where('stats.with_description', 0)
+            ->where('stats.with_icon', 0)
+            ->where('stats.complete', 0)
+            ->where('stats.added_this_month', 0)
+        );
+});

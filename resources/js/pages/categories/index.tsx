@@ -1,13 +1,18 @@
 import { Head, router } from '@inertiajs/react';
 import {
+    AlertCircle,
+    CheckCircle2,
     EllipsisVertical,
+    FileText,
     Pencil,
     Plus,
     RotateCcw,
     Search,
+    Sparkles,
     Tag,
     Tags,
     Trash2,
+    TrendingUp,
     X,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -20,6 +25,7 @@ import {
     DataTablePagination,
     type PaginatedData,
 } from '@/components/data-table-pagination';
+import { StatCard, StatCardGrid } from '@/components/stat-card';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -66,12 +72,29 @@ type Filters = {
     search: string;
 };
 
+type CategoryStats = {
+    total: number;
+    with_description: number;
+    with_icon: number;
+    complete: number;
+    added_this_month: number;
+};
+
 type Props = {
     categories: PaginatedData<CategoryItem>;
     filters: Filters;
+    stats: CategoryStats;
 };
 
-export default function CategoriesIndex({ categories, filters }: Props) {
+function calculatePercentage(part: number, total: number): number {
+    if (total === 0) {
+        return 0;
+    }
+
+    return Math.round((part / total) * 100);
+}
+
+export default function CategoriesIndex({ categories, filters, stats }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [formSheetOpen, setFormSheetOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(
@@ -192,6 +215,16 @@ export default function CategoriesIndex({ categories, filters }: Props) {
 
     const hasActiveFilters = search.trim() !== '';
 
+    const descriptionPercent = calculatePercentage(
+        stats.with_description,
+        stats.total,
+    );
+    const iconPercent = calculatePercentage(stats.with_icon, stats.total);
+    const completionPercent = calculatePercentage(stats.complete, stats.total);
+    const missingDescription = stats.total - stats.with_description;
+    const missingIcon = stats.total - stats.with_icon;
+    const incompleteCount = stats.total - stats.complete;
+
     return (
         <>
             <Head title="Kategori Alat" />
@@ -213,6 +246,96 @@ export default function CategoriesIndex({ categories, filters }: Props) {
                         Tambah Kategori
                     </Button>
                 </div>
+
+                <StatCardGrid>
+                    <StatCard
+                        label="Total Kategori"
+                        value={stats.total.toLocaleString('id-ID')}
+                        badge={{
+                            label:
+                                stats.added_this_month > 0
+                                    ? `+${stats.added_this_month} bulan ini`
+                                    : 'Stabil',
+                            icon:
+                                stats.added_this_month > 0 ? TrendingUp : Tags,
+                        }}
+                        highlight={
+                            stats.added_this_month > 0
+                                ? `Bertambah ${stats.added_this_month} kategori baru`
+                                : 'Struktur kategori stabil'
+                        }
+                        highlightIcon={
+                            stats.added_this_month > 0 ? TrendingUp : Tags
+                        }
+                        description="Seluruh kategori peralatan terdaftar"
+                    />
+
+                    <StatCard
+                        label="Dengan Deskripsi"
+                        value={stats.with_description.toLocaleString('id-ID')}
+                        badge={{
+                            label: `${descriptionPercent}%`,
+                            icon: FileText,
+                        }}
+                        highlight={
+                            stats.total === 0
+                                ? 'Belum ada kategori'
+                                : missingDescription === 0
+                                  ? 'Semua kategori berdeskripsi'
+                                  : `${missingDescription} belum berdeskripsi`
+                        }
+                        highlightIcon={
+                            missingDescription === 0 && stats.total > 0
+                                ? CheckCircle2
+                                : FileText
+                        }
+                        description="Keterangan tampil pada katalog alat"
+                    />
+
+                    <StatCard
+                        label="Dengan Ikon"
+                        value={stats.with_icon.toLocaleString('id-ID')}
+                        badge={{
+                            label: `${iconPercent}%`,
+                            icon: Sparkles,
+                        }}
+                        highlight={
+                            stats.total === 0
+                                ? 'Belum ada ikon dipilih'
+                                : missingIcon === 0
+                                  ? 'Semua ikon telah dipilih'
+                                  : `${missingIcon} pakai ikon bawaan`
+                        }
+                        highlightIcon={
+                            missingIcon === 0 && stats.total > 0
+                                ? Sparkles
+                                : Tag
+                        }
+                        description="Identitas visual pada daftar kategori"
+                    />
+
+                    <StatCard
+                        label="Kelengkapan Data"
+                        value={`${completionPercent}%`}
+                        badge={{
+                            label: `${stats.complete}/${stats.total}`,
+                            icon: CheckCircle2,
+                        }}
+                        highlight={
+                            stats.total === 0
+                                ? 'Menunggu data kategori'
+                                : incompleteCount === 0
+                                  ? 'Semua metadata lengkap'
+                                  : `${incompleteCount} perlu dilengkapi`
+                        }
+                        highlightIcon={
+                            incompleteCount === 0 && stats.total > 0
+                                ? TrendingUp
+                                : AlertCircle
+                        }
+                        description="Memiliki deskripsi dan ikon visual"
+                    />
+                </StatCardGrid>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <div className="relative flex-1 sm:max-w-sm">

@@ -52,10 +52,29 @@ class CategoryController extends Controller
                 'updated_at' => $category->updated_at?->toISOString(),
             ]);
 
+        $startOfMonth = now()->startOfMonth();
+
+        /** @var object{total: int|string, with_description: int|string|null, with_icon: int|string|null, complete: int|string|null, added_this_month: int|string|null}|null $statsRow */
+        $statsRow = Category::query()
+            ->toBase()
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw("SUM(CASE WHEN description IS NOT NULL AND TRIM(description) != '' THEN 1 ELSE 0 END) as with_description")
+            ->selectRaw("SUM(CASE WHEN icon IS NOT NULL AND TRIM(icon) != '' THEN 1 ELSE 0 END) as with_icon")
+            ->selectRaw("SUM(CASE WHEN description IS NOT NULL AND TRIM(description) != '' AND icon IS NOT NULL AND TRIM(icon) != '' THEN 1 ELSE 0 END) as complete")
+            ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as added_this_month', [$startOfMonth])
+            ->first();
+
         return Inertia::render('categories/index', [
             'categories' => $categories,
             'filters' => [
                 'search' => $search,
+            ],
+            'stats' => [
+                'total' => (int) ($statsRow->total ?? 0),
+                'with_description' => (int) ($statsRow->with_description ?? 0),
+                'with_icon' => (int) ($statsRow->with_icon ?? 0),
+                'complete' => (int) ($statsRow->complete ?? 0),
+                'added_this_month' => (int) ($statsRow->added_this_month ?? 0),
             ],
         ]);
     }
