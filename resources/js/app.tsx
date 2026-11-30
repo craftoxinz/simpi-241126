@@ -1,5 +1,5 @@
 import { createInertiaApp } from '@inertiajs/react';
-import { Toaster } from '@/components/ui/sonner';
+import { AppToaster } from '@/components/app-toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
@@ -31,8 +31,7 @@ void createInertiaApp({
     withApp(app) {
         return (
             <TooltipProvider delay={0}>
-                {app}
-                <Toaster />
+                <AppToaster>{app}</AppToaster>
             </TooltipProvider>
         );
     },
