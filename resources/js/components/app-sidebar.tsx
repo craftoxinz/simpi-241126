@@ -13,7 +13,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { getHomeHref, getMainNavItems } from '@/lib/navigation';
+import { getHomeHref, getNavGroups } from '@/lib/navigation';
 import type { NavItem } from '@/types';
 
 const footerNavItems: NavItem[] = [
@@ -32,7 +32,7 @@ const footerNavItems: NavItem[] = [
 export function AppSidebar() {
     const { auth } = usePage().props;
     const homeHref = getHomeHref(auth.user?.role);
-    const mainNavItems = getMainNavItems(auth.user?.role);
+    const navGroups = getNavGroups(auth.user?.role);
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -52,7 +52,13 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                {navGroups.map((group) => (
+                    <NavMain
+                        key={group.label}
+                        label={group.label}
+                        items={group.items}
+                    />
+                ))}
             </SidebarContent>
 
             <SidebarFooter>

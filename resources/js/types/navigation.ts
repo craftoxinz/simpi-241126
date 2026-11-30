@@ -14,3 +14,8 @@ export type NavItem = {
     isActive?: boolean;
     roles?: readonly UserRole[];
 };
+
+export type NavGroup = {
+    label: string;
+    items: readonly NavItem[];
+};
