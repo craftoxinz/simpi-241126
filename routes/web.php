@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\StaffController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
 
     Route::prefix('kelola')->group(function () {
+        Route::prefix('kategori')
+            ->name('categories.')
+            ->middleware('role:'.UserRole::OwnerManager->value.','.UserRole::WarehouseStaff->value)
+            ->group(function () {
+                Route::get('/', [CategoryController::class, 'index'])->name('index');
+                Route::post('/', [CategoryController::class, 'store'])->name('store');
+                Route::put('{category}', [CategoryController::class, 'update'])->name('update');
+                Route::delete('{category}', [CategoryController::class, 'destroy'])->name('destroy');
+            });
+
         Route::prefix('akun-staf')
             ->name('staff.')
             ->middleware('role:'.UserRole::OwnerManager->value)
