@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\StaffController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'landing')->name('home');
@@ -12,6 +13,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->group(function () {
             Route::inertia('dasbor', 'admin/dashboard')->name('dashboard');
         });
+
+    Route::prefix('kelola')->group(function () {
+        Route::prefix('akun-staf')
+            ->name('staff.')
+            ->middleware('role:'.UserRole::OwnerManager->value)
+            ->group(function () {
+                Route::get('/', [StaffController::class, 'index'])->name('index');
+                Route::post('/', [StaffController::class, 'store'])->name('store');
+                Route::put('{staff}', [StaffController::class, 'update'])->name('update');
+                Route::patch('{staff}/status', [StaffController::class, 'toggleStatus'])->name('toggle-status');
+            });
+    });
 
     Route::prefix('petugas-gudang')
         ->name('staff.warehouse.')
