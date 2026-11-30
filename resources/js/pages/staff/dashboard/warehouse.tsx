@@ -1,8 +1,8 @@
 import { Head } from '@inertiajs/react';
 import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
-import { dashboard } from '@/routes';
+import { dashboard } from '@/routes/staff/warehouse';
 
-export default function Dashboard() {
+export default function WarehouseDashboard() {
     return (
         <>
             <Head title="Dasbor" />
@@ -26,7 +26,7 @@ export default function Dashboard() {
     );
 }
 
-Dashboard.layout = {
+WarehouseDashboard.layout = {
     breadcrumbs: [
         {
             title: 'Dasbor',

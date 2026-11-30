@@ -1,7 +1,17 @@
+export type UserRole =
+    | 'admin'
+    | 'cashier'
+    | 'warehouse_staff'
+    | 'owner_manager'
+    | 'customer';
+
 export type User = {
     id: number;
     name: string;
     email: string;
+    phone_number: string | null;
+    role: UserRole;
+    is_active: boolean;
     avatar?: string;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;

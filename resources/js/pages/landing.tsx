@@ -37,8 +37,9 @@ import {
     NavigationMenuList,
     navigationMenuTriggerStyle,
 } from '@/components/ui/navigation-menu';
+import { getHomeHref } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
-import { dashboard, home, login, register } from '@/routes';
+import { home, login, register } from '@/routes';
 import expeditionHikersImage from '../../images/landing/expedition-hikers.avif';
 import mapBriefingImage from '../../images/landing/map-briefing.avif';
 import mountainCampImage from '../../images/landing/mountain-camp.avif';
@@ -199,6 +200,7 @@ const rentalSteps: RentalStep[] = [
 
 export default function Landing() {
     const { auth } = usePage().props;
+    const dashboardHref = getHomeHref(auth.user?.role);
 
     return (
         <>
@@ -238,7 +240,7 @@ export default function Landing() {
                         <div className="flex items-center justify-end gap-2 sm:gap-3">
                             {auth.user ? (
                                 <Link
-                                    href={dashboard()}
+                                    href={dashboardHref}
                                     className={cn(
                                         buttonVariants({ variant: 'ghost' }),
                                         'px-3 text-muted-foreground hover:text-foreground',
@@ -259,7 +261,7 @@ export default function Landing() {
                             )}
 
                             <Link
-                                href={auth.user ? dashboard() : register()}
+                                href={auth.user ? dashboardHref : register()}
                                 className={cn(
                                     buttonVariants({ size: 'lg' }),
                                     'rounded-xl px-4 text-xs font-semibold sm:px-5 sm:text-sm',
@@ -292,7 +294,9 @@ export default function Landing() {
 
                             <div className="mt-8 flex justify-center sm:mt-9">
                                 <Link
-                                    href={auth.user ? dashboard() : register()}
+                                    href={
+                                        auth.user ? dashboardHref : register()
+                                    }
                                     className={cn(
                                         buttonVariants({ size: 'lg' }),
                                         'h-12 gap-2.5 rounded-xl px-6 text-xs font-semibold has-data-[icon=inline-end]:pr-5 sm:text-sm',
@@ -463,7 +467,7 @@ export default function Landing() {
                                             <Link
                                                 href={
                                                     auth.user
-                                                        ? dashboard()
+                                                        ? dashboardHref
                                                         : register()
                                                 }
                                                 aria-label="Mulai ekspedisi bersama Buver Adventure"
@@ -740,7 +744,7 @@ export default function Landing() {
                                         <Link
                                             href={
                                                 auth.user
-                                                    ? dashboard()
+                                                    ? dashboardHref
                                                     : register()
                                             }
                                             className={cn(
