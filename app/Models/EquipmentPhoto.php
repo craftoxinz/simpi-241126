@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\EquipmentPhotoFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * @property int $id
+ * @property int $equipment_id
+ * @property string $path
+ * @property int $sort_order
+ * @property bool $is_primary
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Equipment $equipment
+ */
+#[Fillable([
+    'equipment_id',
+    'path',
+    'sort_order',
+    'is_primary',
+])]
+class EquipmentPhoto extends Model
+{
+    /** @use HasFactory<EquipmentPhotoFactory> */
+    use HasFactory;
+
+    /**
+     * The model's default values for attributes.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'sort_order' => 0,
+        'is_primary' => false,
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'sort_order' => 'integer',
+            'is_primary' => 'boolean',
+        ];
+    }
+
+    /**
+     * Get the equipment that owns this photo.
+     *
+     * @return BelongsTo<Equipment, $this>
+     */
+    public function equipment(): BelongsTo
+    {
+        return $this->belongsTo(Equipment::class);
+    }
+
+    /**
+     * Get the publicly accessible URL for this photo.
+     */
+    public function url(): string
+    {
+        return Storage::disk('public')->url($this->path);
+    }
+}

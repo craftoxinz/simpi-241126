@@ -1,9 +1,19 @@
 import type { InertiaLinkProps } from '@inertiajs/react';
-import { LayoutGrid, Tags, Users } from 'lucide-react';
+import {
+    ArrowLeftRight,
+    Boxes,
+    LayoutGrid,
+    Package,
+    Tags,
+    Users,
+} from 'lucide-react';
 import { home } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { index as categoriesIndex } from '@/routes/categories';
 import { dashboard as customerDashboard } from '@/routes/customer';
+import { index as equipmentIndex } from '@/routes/equipment';
+import { index as equipmentUnitsIndex } from '@/routes/equipment-units';
+import { index as inventoryLogsIndex } from '@/routes/inventory-logs';
 import { index as staffIndex } from '@/routes/staff';
 import { dashboard as cashierDashboard } from '@/routes/staff/cashier';
 import { dashboard as ownerDashboard } from '@/routes/staff/owner';
@@ -58,13 +68,31 @@ const navigationGroups: readonly NavGroup[] = [
         ],
     },
     {
-        label: 'Master Data',
+        label: 'Inventaris',
         items: [
+            {
+                title: 'Daftar Alat',
+                href: equipmentIndex(),
+                icon: Package,
+                roles: ['admin', 'owner_manager', 'warehouse_staff'],
+            },
+            {
+                title: 'Unit Fisik',
+                href: equipmentUnitsIndex(),
+                icon: Boxes,
+                roles: ['admin', 'owner_manager', 'warehouse_staff'],
+            },
             {
                 title: 'Kategori Alat',
                 href: categoriesIndex(),
                 icon: Tags,
                 roles: ['admin', 'owner_manager', 'warehouse_staff'],
+            },
+            {
+                title: 'Log Inventaris',
+                href: inventoryLogsIndex(),
+                icon: ArrowLeftRight,
+                roles: ['admin', 'owner_manager', 'warehouse_staff', 'cashier'],
             },
         ],
     },
