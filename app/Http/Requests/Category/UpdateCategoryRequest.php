@@ -34,9 +34,11 @@ class UpdateCategoryRequest extends FormRequest
         $description = $this->string('description')->trim()->value();
         $icon = $this->string('icon')->trim()->lower()->value();
 
+        $slugSource = $rawSlug !== '' ? $rawSlug : $name;
+
         $this->merge([
             'name' => $name,
-            'slug' => $rawSlug !== '' ? Str::slug($rawSlug) : Str::slug($name),
+            'slug' => Str::slug($slugSource, dictionary: ['&' => 'dan']),
             'description' => $description !== '' ? $description : null,
             'icon' => $icon !== '' ? $icon : null,
         ]);

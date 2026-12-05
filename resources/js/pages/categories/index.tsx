@@ -1,22 +1,21 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
-    AlertCircle,
-    CheckCircle2,
     EllipsisVertical,
-    FileText,
     Pencil,
     Plus,
-    RotateCcw,
     Search,
-    Sparkles,
     Tag,
     Tags,
     Trash2,
-    TrendingUp,
     X,
 } from 'lucide-react';
 import { useState } from 'react';
 import CategoryController from '@/actions/App/Http/Controllers/CategoryController';
+import EquipmentController from '@/actions/App/Http/Controllers/EquipmentController';
+import {
+    CategoryDeleteDialog,
+    type CategoryOption,
+} from '@/components/categories/category-delete-dialog';
 import {
     CategoryFormSheet,
     type CategoryItem,
@@ -25,17 +24,6 @@ import {
     DataTablePagination,
     type PaginatedData,
 } from '@/components/data-table-pagination';
-import { StatCard, StatCardGrid } from '@/components/stat-card';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -55,7 +43,6 @@ import {
     EmptyTitle,
 } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import {
     Table,
     TableBody,
@@ -72,53 +59,61 @@ type Filters = {
     search: string;
 };
 
-type CategoryStats = {
-    total: number;
-    with_description: number;
-    with_icon: number;
-    complete: number;
-    added_this_month: number;
-};
-
 type Props = {
     categories: PaginatedData<CategoryItem>;
+    categoryOptions?: CategoryOption[];
     filters: Filters;
-    stats: CategoryStats;
 };
 
-function calculatePercentage(part: number, total: number): number {
-    if (total === 0) {
-        return 0;
-    }
-
-    return Math.round((part / total) * 100);
-}
-
-export default function CategoriesIndex({ categories, filters, stats }: Props) {
+export default function CategoriesIndex({
+    categories,
+    categoryOptions,
+    filters,
+}: Props) {
     const [search, setSearch] = useState(filters.search);
+    const [previousFiltersSearch, setPreviousFiltersSearch] = useState(
+        filters.search,
+    );
+    const [lastRequestedSearch, setLastRequestedSearch] = useState<
+        string | null
+    >(null);
     const [formSheetOpen, setFormSheetOpen] = useState(false);
     const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(
         null,
     );
     const [deleteTarget, setDeleteTarget] = useState<CategoryItem | null>(null);
-    const [deleting, setDeleting] = useState(false);
+
+    if (previousFiltersSearch !== filters.search) {
+        setPreviousFiltersSearch(filters.search);
+
+        if (filters.search === lastRequestedSearch) {
+            setLastRequestedSearch(null);
+        } else {
+            setLastRequestedSearch(null);
+            setSearch(filters.search);
+        }
+    }
 
     const applyFilters = (next: { search: string; perPage?: number }) => {
+        const trimmedSearch = next.search.trim();
         const query: Record<string, string | number> = {};
         const perPage = next.perPage ?? categories.per_page;
 
-        if (next.search.trim() !== '') {
-            query.search = next.search.trim();
+        if (trimmedSearch !== '') {
+            query.search = trimmedSearch;
         }
 
         if (perPage !== 10) {
             query.per_page = perPage;
         }
 
+        setLastRequestedSearch(trimmedSearch);
+
         router.get(
             CategoryController.index.url({ query }),
             {},
             {
+                only: ['categories', 'filters'],
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
@@ -156,32 +151,18 @@ export default function CategoriesIndex({ categories, filters, stats }: Props) {
         });
     };
 
-    const handleResetFilters = () => {
-        debouncedSearch.cancel();
-        setSearch('');
-        const query =
-            categories.per_page !== 10 ? { per_page: categories.per_page } : {};
-
-        router.get(
-            CategoryController.index.url({ query }),
-            {},
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
-        );
-    };
-
     const handlePageChange = (url: string | null) => {
         if (!url) {
             return;
         }
 
+        debouncedSearch.cancel();
+
         router.get(
             url,
             {},
             {
+                only: ['categories', 'filters'],
                 preserveState: true,
                 preserveScroll: true,
             },
@@ -198,32 +179,15 @@ export default function CategoriesIndex({ categories, filters, stats }: Props) {
         setFormSheetOpen(true);
     };
 
-    const handleConfirmDelete = () => {
-        if (!deleteTarget) {
-            return;
-        }
-
-        setDeleting(true);
-        router.delete(CategoryController.destroy.url(deleteTarget.id), {
-            preserveScroll: true,
-            onFinish: () => {
-                setDeleting(false);
-                setDeleteTarget(null);
-            },
-        });
+    const handleOpenDelete = (category: CategoryItem) => {
+        setDeleteTarget(category);
     };
 
-    const hasActiveFilters = search.trim() !== '';
+    const handleCloseDelete = () => {
+        setDeleteTarget(null);
+    };
 
-    const descriptionPercent = calculatePercentage(
-        stats.with_description,
-        stats.total,
-    );
-    const iconPercent = calculatePercentage(stats.with_icon, stats.total);
-    const completionPercent = calculatePercentage(stats.complete, stats.total);
-    const missingDescription = stats.total - stats.with_description;
-    const missingIcon = stats.total - stats.with_icon;
-    const incompleteCount = stats.total - stats.complete;
+    const hasActiveSearch = filters.search !== '';
 
     return (
         <>
@@ -247,129 +211,26 @@ export default function CategoriesIndex({ categories, filters, stats }: Props) {
                     </Button>
                 </div>
 
-                <StatCardGrid>
-                    <StatCard
-                        label="Total Kategori"
-                        value={stats.total.toLocaleString('id-ID')}
-                        badge={{
-                            label:
-                                stats.added_this_month > 0
-                                    ? `+${stats.added_this_month} bulan ini`
-                                    : 'Stabil',
-                            icon:
-                                stats.added_this_month > 0 ? TrendingUp : Tags,
-                        }}
-                        highlight={
-                            stats.added_this_month > 0
-                                ? `Bertambah ${stats.added_this_month} kategori baru`
-                                : 'Struktur kategori stabil'
+                <div className="relative w-full sm:max-w-sm">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                        value={search}
+                        onChange={(event) =>
+                            handleSearchChange(event.target.value)
                         }
-                        highlightIcon={
-                            stats.added_this_month > 0 ? TrendingUp : Tags
-                        }
-                        description="Seluruh kategori peralatan terdaftar"
+                        placeholder="Cari nama, slug, atau deskripsi..."
+                        className="pr-9 pl-9"
+                        aria-label="Cari kategori alat"
                     />
-
-                    <StatCard
-                        label="Dengan Deskripsi"
-                        value={stats.with_description.toLocaleString('id-ID')}
-                        badge={{
-                            label: `${descriptionPercent}%`,
-                            icon: FileText,
-                        }}
-                        highlight={
-                            stats.total === 0
-                                ? 'Belum ada kategori'
-                                : missingDescription === 0
-                                  ? 'Semua kategori berdeskripsi'
-                                  : `${missingDescription} belum berdeskripsi`
-                        }
-                        highlightIcon={
-                            missingDescription === 0 && stats.total > 0
-                                ? CheckCircle2
-                                : FileText
-                        }
-                        description="Keterangan tampil pada katalog alat"
-                    />
-
-                    <StatCard
-                        label="Dengan Ikon"
-                        value={stats.with_icon.toLocaleString('id-ID')}
-                        badge={{
-                            label: `${iconPercent}%`,
-                            icon: Sparkles,
-                        }}
-                        highlight={
-                            stats.total === 0
-                                ? 'Belum ada ikon dipilih'
-                                : missingIcon === 0
-                                  ? 'Semua ikon telah dipilih'
-                                  : `${missingIcon} pakai ikon bawaan`
-                        }
-                        highlightIcon={
-                            missingIcon === 0 && stats.total > 0
-                                ? Sparkles
-                                : Tag
-                        }
-                        description="Identitas visual pada daftar kategori"
-                    />
-
-                    <StatCard
-                        label="Kelengkapan Data"
-                        value={`${completionPercent}%`}
-                        badge={{
-                            label: `${stats.complete}/${stats.total}`,
-                            icon: CheckCircle2,
-                        }}
-                        highlight={
-                            stats.total === 0
-                                ? 'Menunggu data kategori'
-                                : incompleteCount === 0
-                                  ? 'Semua metadata lengkap'
-                                  : `${incompleteCount} perlu dilengkapi`
-                        }
-                        highlightIcon={
-                            incompleteCount === 0 && stats.total > 0
-                                ? TrendingUp
-                                : AlertCircle
-                        }
-                        description="Memiliki deskripsi dan ikon visual"
-                    />
-                </StatCardGrid>
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <div className="relative flex-1 sm:max-w-sm">
-                        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                            value={search}
-                            onChange={(event) =>
-                                handleSearchChange(event.target.value)
-                            }
-                            placeholder="Cari nama, slug, atau deskripsi..."
-                            className="pr-9 pl-9"
-                            aria-label="Cari kategori alat"
-                        />
-                        {search !== '' && (
-                            <button
-                                type="button"
-                                onClick={handleClearSearch}
-                                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
-                                aria-label="Hapus pencarian"
-                            >
-                                <X className="size-4" />
-                            </button>
-                        )}
-                    </div>
-
-                    {hasActiveFilters && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={handleResetFilters}
+                    {search !== '' && (
+                        <button
+                            type="button"
+                            onClick={handleClearSearch}
+                            className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                            aria-label="Hapus pencarian"
                         >
-                            <RotateCcw data-icon="inline-start" />
-                            Reset
-                        </Button>
+                            <X className="size-4" />
+                        </button>
                     )}
                 </div>
 
@@ -381,24 +242,24 @@ export default function CategoriesIndex({ categories, filters, stats }: Props) {
                                     <Tags />
                                 </EmptyMedia>
                                 <EmptyTitle>
-                                    {hasActiveFilters
+                                    {hasActiveSearch
                                         ? 'Tidak ada kategori yang cocok'
                                         : 'Belum ada kategori alat'}
                                 </EmptyTitle>
                                 <EmptyDescription>
-                                    {hasActiveFilters
-                                        ? 'Coba ubah kata kunci pencarian atau reset filter untuk melihat kategori lainnya.'
+                                    {hasActiveSearch
+                                        ? 'Coba ubah kata kunci pencarian atau hapus pencarian untuk melihat kategori lainnya.'
                                         : 'Tambahkan kategori peralatan pertama agar katalog dan inventaris lebih terstruktur.'}
                                 </EmptyDescription>
                             </EmptyHeader>
                             <EmptyContent>
-                                {hasActiveFilters ? (
+                                {hasActiveSearch ? (
                                     <Button
                                         variant="outline"
-                                        onClick={handleResetFilters}
+                                        onClick={handleClearSearch}
                                     >
-                                        <RotateCcw data-icon="inline-start" />
-                                        Reset Filter
+                                        <X data-icon="inline-start" />
+                                        Hapus Pencarian
                                     </Button>
                                 ) : (
                                     <Button onClick={handleOpenCreate}>
@@ -420,6 +281,9 @@ export default function CategoriesIndex({ categories, filters, stats }: Props) {
                                     </TableHead>
                                     <TableHead className="px-4 py-3">
                                         Deskripsi
+                                    </TableHead>
+                                    <TableHead className="px-4 py-3">
+                                        Jumlah Alat
                                     </TableHead>
                                     <TableHead className="w-12 px-4 py-3 text-right">
                                         <span className="sr-only">Aksi</span>
@@ -460,6 +324,33 @@ export default function CategoriesIndex({ categories, filters, stats }: Props) {
                                                         '—'}
                                                 </p>
                                             </TableCell>
+                                            <TableCell className="px-4 py-3.5">
+                                                {category.equipment_count >
+                                                0 ? (
+                                                    <Link
+                                                        href={EquipmentController.index(
+                                                            {
+                                                                query: {
+                                                                    category_id:
+                                                                        category.id,
+                                                                },
+                                                            },
+                                                        )}
+                                                        prefetch
+                                                        title={`Lihat daftar alat pada kategori ${category.name}`}
+                                                        className="text-sm font-medium text-foreground tabular-nums underline-offset-4 hover:underline"
+                                                    >
+                                                        {category.equipment_count.toLocaleString(
+                                                            'id-ID',
+                                                        )}{' '}
+                                                        alat
+                                                    </Link>
+                                                ) : (
+                                                    <span className="text-sm text-muted-foreground tabular-nums">
+                                                        0 alat
+                                                    </span>
+                                                )}
+                                            </TableCell>
                                             <TableCell className="px-4 py-3.5 text-right">
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger
@@ -495,7 +386,7 @@ export default function CategoriesIndex({ categories, filters, stats }: Props) {
                                                             <DropdownMenuItem
                                                                 variant="destructive"
                                                                 onClick={() =>
-                                                                    setDeleteTarget(
+                                                                    handleOpenDelete(
                                                                         category,
                                                                     )
                                                                 }
@@ -529,47 +420,20 @@ export default function CategoriesIndex({ categories, filters, stats }: Props) {
                 category={editingCategory}
             />
 
-            <AlertDialog
-                open={deleteTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open && !deleting) {
-                        setDeleteTarget(null);
-                    }
-                }}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Hapus kategori?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Kategori{' '}
-                            <span className="font-medium text-foreground">
-                                {deleteTarget?.name}
-                            </span>{' '}
-                            akan dihapus permanen dari daftar master data.
-                            Tindakan ini tidak dapat dibatalkan.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={deleting}>
-                            Batal
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            disabled={deleting}
-                            onClick={handleConfirmDelete}
-                        >
-                            {deleting && <Spinner data-icon="inline-start" />}
-                            Ya, Hapus
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <CategoryDeleteDialog
+                category={deleteTarget}
+                categoryOptions={categoryOptions}
+                onClose={handleCloseDelete}
+            />
         </>
     );
 }
 
 CategoriesIndex.layout = {
     breadcrumbs: [
+        {
+            title: 'Inventaris',
+        },
         {
             title: 'Kategori Alat',
             href: categoriesIndex(),

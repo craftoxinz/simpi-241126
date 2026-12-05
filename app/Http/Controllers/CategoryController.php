@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Category\DestroyCategoryRequest;
 use App\Http\Requests\Category\StoreCategoryRequest;
 use App\Http\Requests\Category\UpdateCategoryRequest;
 use App\Models\Category;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,53 +32,49 @@ class CategoryController extends Controller
             $perPage = 10;
         }
 
-        $categories = Category::query()
-            ->select(['id', 'name', 'slug', 'description', 'icon', 'created_at', 'updated_at'])
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $query->where(function (Builder $nested) use ($search): void {
-                    $nested
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('slug', 'like', "%{$search}%")
-                        ->orWhere('description', 'like', "%{$search}%");
-                });
-            })
-            ->orderBy('name')
-            ->orderBy('id')
-            ->paginate($perPage)
-            ->withQueryString()
-            ->through(fn (Category $category): array => [
-                'id' => $category->id,
-                'name' => $category->name,
-                'slug' => $category->slug,
-                'description' => $category->description,
-                'icon' => $category->icon,
-                'created_at' => $category->created_at?->toISOString(),
-                'updated_at' => $category->updated_at?->toISOString(),
-            ]);
-
-        $startOfMonth = now()->startOfMonth();
-
-        /** @var object{total: int|string, with_description: int|string|null, with_icon: int|string|null, complete: int|string|null, added_this_month: int|string|null}|null $statsRow */
-        $statsRow = Category::query()
-            ->toBase()
-            ->selectRaw('COUNT(*) as total')
-            ->selectRaw("SUM(CASE WHEN description IS NOT NULL AND TRIM(description) != '' THEN 1 ELSE 0 END) as with_description")
-            ->selectRaw("SUM(CASE WHEN icon IS NOT NULL AND TRIM(icon) != '' THEN 1 ELSE 0 END) as with_icon")
-            ->selectRaw("SUM(CASE WHEN description IS NOT NULL AND TRIM(description) != '' AND icon IS NOT NULL AND TRIM(icon) != '' THEN 1 ELSE 0 END) as complete")
-            ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as added_this_month', [$startOfMonth])
-            ->first();
-
         return Inertia::render('categories/index', [
-            'categories' => $categories,
+            'categories' => fn () => Category::query()
+                ->select(['id', 'name', 'slug', 'description', 'icon'])
+                ->withCount([
+                    'equipment',
+                    'equipment as archived_equipment_count' => fn (Builder $query): Builder => $query
+                        ->withoutGlobalScope(SoftDeletingScope::class)
+                        ->whereNotNull('deleted_at'),
+                ])
+                ->when($search !== '', function (Builder $query) use ($search): void {
+                    $query->where(function (Builder $nested) use ($search): void {
+                        $nested
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('slug', 'like', "%{$search}%")
+                            ->orWhere('description', 'like', "%{$search}%");
+                    });
+                })
+                ->orderBy('name')
+                ->orderBy('id')
+                ->paginate($perPage)
+                ->withQueryString()
+                ->through(fn (Category $category): array => [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                    'slug' => $category->slug,
+                    'description' => $category->description,
+                    'icon' => $category->icon,
+                    'equipment_count' => (int) ($category->equipment_count ?? 0),
+                    'archived_equipment_count' => (int) ($category->archived_equipment_count ?? 0),
+                ]),
+            'categoryOptions' => Inertia::optional(fn (): array => Category::query()
+                ->select(['id', 'name'])
+                ->orderBy('name')
+                ->orderBy('id')
+                ->toBase()
+                ->get()
+                ->map(fn (\stdClass $category): array => [
+                    'id' => (int) $category->id,
+                    'name' => (string) $category->name,
+                ])
+                ->all()),
             'filters' => [
                 'search' => $search,
-            ],
-            'stats' => [
-                'total' => (int) ($statsRow->total ?? 0),
-                'with_description' => (int) ($statsRow->with_description ?? 0),
-                'with_icon' => (int) ($statsRow->with_icon ?? 0),
-                'complete' => (int) ($statsRow->complete ?? 0),
-                'added_this_month' => (int) ($statsRow->added_this_month ?? 0),
             ],
         ]);
     }
@@ -110,17 +110,47 @@ class CategoryController extends Controller
     }
 
     /**
-     * Remove the specified equipment category.
+     * Remove the specified equipment category, optionally reassigning its equipment first.
      */
-    public function destroy(Category $category): RedirectResponse
+    public function destroy(DestroyCategoryRequest $request, Category $category): RedirectResponse
     {
-        Gate::authorize('delete', $category);
+        $reassignedCount = 0;
+        $replacementName = null;
 
-        $category->delete();
+        DB::transaction(function () use ($request, $category, &$reassignedCount, &$replacementName): void {
+            $referencedCount = $category->equipment()->withTrashed()->count();
+
+            if ($referencedCount > 0) {
+                $replacementId = $request->integer('replacement_category_id');
+
+                if ($replacementId <= 0) {
+                    throw ValidationException::withMessages([
+                        'replacement_category_id' => 'Pilih kategori pengganti sebelum menghapus kategori yang masih digunakan.',
+                    ]);
+                }
+
+                $replacement = Category::query()->find($replacementId);
+
+                if (! $replacement instanceof Category || $replacement->is($category)) {
+                    throw ValidationException::withMessages([
+                        'replacement_category_id' => 'Kategori pengganti yang dipilih tidak ditemukan.',
+                    ]);
+                }
+
+                $reassignedCount = $category->equipment()
+                    ->withTrashed()
+                    ->update(['category_id' => $replacement->id]);
+                $replacementName = $replacement->name;
+            }
+
+            $category->delete();
+        });
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => 'Kategori berhasil dihapus.',
+            'message' => $reassignedCount > 0 && $replacementName !== null
+                ? "Kategori berhasil dihapus dan {$reassignedCount} alat dipindahkan ke kategori {$replacementName}."
+                : 'Kategori berhasil dihapus.',
         ]);
 
         return back();
