@@ -6,7 +6,7 @@
 | ----------------------- | --------------------- |
 | **Versi**               | 0.1 (Draft)           |
 | **Dibuat**              | 29 November 2026      |
-| **Terakhir diperbarui** | 30 November 2026      |
+| **Terakhir diperbarui** | 6 Desember 2026       |
 | **Pembuat**             | Randie Syaeful Azahli |
 | **Acuan**               | PRD versi 0.3 (Draft) |
 
@@ -86,36 +86,38 @@ Mendukung: FR-11, FR-12.
 
 ### 3.2 `categories`
 
-| Kolom                      | Tipe                | Null | Keterangan                                                                              |
-| -------------------------- | ------------------- | :--: | --------------------------------------------------------------------------------------- |
-| `id`                       | bigint unsigned, PK |      |                                                                                         |
-| `name`                     | string(255), unik   |      | Tenda, Carrier & Tas, Memasak, Pendakian, dan seterusnya (panjang dibatasi di validasi) |
-| `slug`                     | string(255), unik   |      | Panjang karakter dibatasi di validasi request                                           |
-| `description`              | text                |  ✓   | Deskripsi singkat kategori (opsional)                                                   |
-| `icon`                     | string(255)         |  ✓   | Nama atau identifier ikon kategori untuk tampilan katalog/UI (opsional)                 |
-| `created_at`, `updated_at` | timestamp           |  ✓   |                                                                                         |
+| Kolom                      | Tipe                | Null | Keterangan                                                                                                        |
+| -------------------------- | ------------------- | :--: | ----------------------------------------------------------------------------------------------------------------- |
+| `id`                       | bigint unsigned, PK |      |                                                                                                                   |
+| `name`                     | string(255), unik   |      | Tenda, Carrier & Tas, Memasak, Pendakian, dan seterusnya (maks. 100 karakter di validasi request)                 |
+| `slug`                     | string(255), unik   |      | Format kebab-case lowercase (`&` → `dan`), dapat digenerate otomatis dari `name` (maks. 120 karakter di validasi) |
+| `description`              | text                |  ✓   | Deskripsi singkat kategori, opsional (maks. 500 karakter di validasi request)                                     |
+| `icon`                     | string(255)         |  ✓   | Identifier ikon kategori untuk tampilan katalog/UI, opsional (`a-z0-9-`, maks. 50 karakter di validasi request)   |
+| `created_at`, `updated_at` | timestamp           |  ✓   |                                                                                                                   |
 
-Mendukung: FR-01.4.
+Catatan penghapusan: kategori yang masih direferensikan oleh data `equipment` (baik aktif maupun yang sudah di-soft-delete) hanya dapat dihapus setelah seluruh referensi `equipment.category_id` dipindahkan ke kategori pengganti secara atomik (_reassign on delete_, bagian 4.7, BR-18).
+
+Mendukung: FR-01.4, FR-06.6.
 
 ### 3.3 `equipment`
 
-Jenis atau model alat yang tampil di katalog, misalnya "Tenda Dome 4 Orang". Unit fisiknya ada di `equipment_units`.
+Jenis atau model alat yang tampil di katalog dan dikelola pada halaman **Daftar Alat**, misalnya "Tenda Dome 4 Orang". Unit fisiknya ada di `equipment_units`.
 
-| Kolom                      | Tipe                 | Null | Keterangan                                                        |
-| -------------------------- | -------------------- | :--: | ----------------------------------------------------------------- |
-| `id`                       | bigint unsigned, PK  |      |                                                                   |
-| `category_id`              | FK → `categories.id` |      |                                                                   |
-| `name`                     | string(150), indeks  |      | Dipakai untuk pencarian (FR-01.3)                                 |
-| `slug`                     | string(170), unik    |      |                                                                   |
-| `description`              | text                 |  ✓   |                                                                   |
-| `specifications`           | text                 |  ✓   |                                                                   |
-| `capacity`                 | string(50)           |  ✓   | Contoh: "4 orang"                                                 |
-| `price_per_day`            | decimal(12,2)        |      | Harga sewa per hari                                               |
-| `is_active`                | boolean              |      | Default `true`. `false` menyembunyikan alat dari katalog          |
-| `created_at`, `updated_at` | timestamp            |  ✓   |                                                                   |
-| `deleted_at`               | timestamp            |  ✓   | Soft delete, karena alat bisa sudah ada di booking lama (FR-06.1) |
+| Kolom                      | Tipe                 | Null | Keterangan                                                                                                        |
+| -------------------------- | -------------------- | :--: | ----------------------------------------------------------------------------------------------------------------- |
+| `id`                       | bigint unsigned, PK  |      |                                                                                                                   |
+| `category_id`              | FK → `categories.id` |      | Wajib terisi (`NOT NULL`, tanpa cascade). Dipindahkan ke kategori pengganti sebelum kategori asal dihapus (BR-18) |
+| `name`                     | string(255), indeks  |      | Dipakai untuk pencarian (FR-01.3) (panjang dibatasi di validasi)                                                  |
+| `slug`                     | string(255), unik    |      | Panjang karakter dibatasi di validasi request                                                                     |
+| `description`              | text                 |  ✓   |                                                                                                                   |
+| `specifications`           | text                 |  ✓   |                                                                                                                   |
+| `capacity`                 | string(50)           |  ✓   | Contoh: "4 orang"                                                                                                 |
+| `price_per_day`            | decimal(12,2)        |      | Harga sewa per hari                                                                                               |
+| `is_active`                | boolean              |      | Default `true`. `false` menyembunyikan alat dari katalog                                                          |
+| `created_at`, `updated_at` | timestamp            |  ✓   |                                                                                                                   |
+| `deleted_at`               | timestamp            |  ✓   | Soft delete, karena alat bisa sudah ada di booking lama (FR-06.1)                                                 |
 
-Mendukung: FR-01, FR-06.1.
+Mendukung: FR-01, FR-06.1, FR-06.6.
 
 ### 3.4 `equipment_photos`
 
@@ -132,24 +134,24 @@ Mendukung: FR-01.5, FR-06.4.
 
 ### 3.5 `equipment_units`
 
-Unit fisik. Setiap unit punya kode unik yang sekaligus menjadi isi QR-Code.
+Unit fisik yang dikelola secara terpusat lintas seluruh alat pada halaman **Unit Fisik** maupun melalui tab unit di halaman detail tiap alat. Setiap unit punya kode unik yang sekaligus menjadi isi QR-Code.
 
-| Kolom                      | Tipe                | Null | Keterangan                                                                  |
-| -------------------------- | ------------------- | :--: | --------------------------------------------------------------------------- |
-| `id`                       | bigint unsigned, PK |      |                                                                             |
-| `equipment_id`             | FK → `equipment.id` |      |                                                                             |
-| `unit_code`                | string(30), unik    |      | Contoh: `TENT-MSR-001`. Stabil karena dicetak di QR (FR-07.3)               |
-| `status`                   | string(20), indeks  |      | `available`, `rented`. Default `available`                                  |
-| `unit_condition`           | string(20)          |      | `good`, `minor_damage`, `major_damage`. Default `good`                      |
-| `purchase_price`           | decimal(12,2)       |  ✓   | FR-13.9                                                                     |
-| `is_active`                | boolean             |      | Default `true`. `false` mengeluarkan unit dari rotasi (hilang, rusak berat) |
-| `notes`                    | text                |  ✓   |                                                                             |
-| `created_at`, `updated_at` | timestamp           |  ✓   |                                                                             |
-| `deleted_at`               | timestamp           |  ✓   | Soft delete                                                                 |
+| Kolom                      | Tipe                | Null | Keterangan                                                                                                                  |
+| -------------------------- | ------------------- | :--: | --------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | bigint unsigned, PK |      |                                                                                                                             |
+| `equipment_id`             | FK → `equipment.id` |      |                                                                                                                             |
+| `unit_code`                | string(255), unik   |      | Contoh: `TENT-MSR-001`. Stabil karena dicetak di QR (FR-07.3) (panjang dibatasi di validasi)                                |
+| `status`                   | string(50), indeks  |      | `available`, `rented`, `maintenance`. Default `available`. Unit `maintenance` otomatis tidak dihitung sebagai stok tersedia |
+| `unit_condition`           | string(50)          |      | `good`, `minor_damage`, `major_damage`. Default `good` (panjang boleh dibatasi di validasi)                                 |
+| `purchase_price`           | decimal(12,2)       |  ✓   | FR-13.9                                                                                                                     |
+| `is_active`                | boolean             |      | Default `true`. `false` mengeluarkan unit dari rotasi (hilang, rusak berat)                                                 |
+| `notes`                    | text                |  ✓   |                                                                                                                             |
+| `created_at`, `updated_at` | timestamp           |  ✓   |                                                                                                                             |
+| `deleted_at`               | timestamp           |  ✓   | Soft delete                                                                                                                 |
 
 Catatan: kolom kondisi bernama `unit_condition` karena `condition` adalah kata yang dicadangkan di MySQL.
 
-Mendukung: FR-06.2, FR-06.3, FR-07, FR-13.9.
+Mendukung: FR-06.2, FR-06.3, FR-06.5, FR-07, FR-13.9.
 
 ### 3.6 `bookings`
 
@@ -271,21 +273,22 @@ Mendukung: FR-13.2, FR-03.4.
 
 ### 3.12 `unit_events`
 
-Riwayat serah terima dan pengembalian per unit. Tabel ini hanya ditambah, tidak pernah diubah (FR-08.5, FR-09.1).
+Buku besar keluar-masuk dan riwayat siklus hidup per unit (_append-only ledger_ — hanya ditambah, tidak pernah diubah). Mencatat seluruh aktivitas keluar-masuk gudang (stok masuk, kirim/selesai perawatan, nonaktif/aktifkan rotasi, arsip unit, audit kondisi) maupun serah terima dan pengembalian sewa (FR-06, FR-08.5, FR-09.1).
 
-| Kolom               | Tipe                      | Null | Keterangan                             |
-| ------------------- | ------------------------- | :--: | -------------------------------------- |
-| `id`                | bigint unsigned, PK       |      |                                        |
-| `equipment_unit_id` | FK → `equipment_units.id` |      |                                        |
-| `booking_id`        | FK → `bookings.id`        |      |                                        |
-| `booking_item_id`   | FK → `booking_items.id`   |      | Item booking yang dipenuhi unit ini    |
-| `type`              | string(20)                |      | `handover`, `return`                   |
-| `unit_condition`    | string(20)                |  ✓   | Kondisi saat pengembalian (FR-09.2)    |
-| `notes`             | text                      |  ✓   |                                        |
-| `staff_id`          | FK → `users.id`           |      | Petugas gudang                         |
-| `created_at`        | timestamp                 |      | Waktu kejadian. Tidak ada `updated_at` |
+| Kolom               | Tipe                      | Null | Keterangan                                                                                                                                      |
+| ------------------- | ------------------------- | :--: | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | bigint unsigned, PK       |      |                                                                                                                                                 |
+| `equipment_unit_id` | FK → `equipment_units.id` |      |                                                                                                                                                 |
+| `booking_id`        | FK → `bookings.id`        |  ✓   | Terisi hanya untuk event sewa (`handover`, `return`). Ditambahkan melalui migration lanjutan saat modul booking diimplementasikan               |
+| `booking_item_id`   | FK → `booking_items.id`   |  ✓   | Item booking yang dipenuhi unit ini untuk event sewa. Ditambahkan melalui migration lanjutan saat modul booking diimplementasikan               |
+| `type`              | string(30)                |      | `stock_in`, `maintenance_out`, `maintenance_in`, `deactivated`, `reactivated`, `retired`, `condition_updated`, `handover`, `return`             |
+| `direction`         | string(15)                |      | Arah pergerakan stok: `in` (masuk), `out` (keluar), `neutral` (audit kondisi). Diderivasi otomatis dari `type` untuk filter dan statistik cepat |
+| `unit_condition`    | string(50)                |  ✓   | Snapshot kondisi unit saat kejadian (`good`, `minor_damage`, `major_damage`) (FR-09.2)                                                          |
+| `notes`             | text                      |  ✓   | Alasan mutasi, detail servis/perawatan, atau catatan pengecekan kondisi                                                                         |
+| `staff_id`          | FK → `users.id`           |      | Staf/pengelola yang mencatat aksi                                                                                                               |
+| `created_at`        | timestamp, indeks         |      | Waktu kejadian. Tidak ada `updated_at`                                                                                                          |
 
-Mendukung: FR-08, FR-09.
+Mendukung: FR-06.5, FR-08, FR-09.
 
 ### 3.13 `financial_records`
 
@@ -327,22 +330,25 @@ Mendukung: FR-14, FR-15.5.
 
 ### 4.1 Indeks tambahan
 
-| Tabel               | Indeks                               | Alasan                                     |
-| ------------------- | ------------------------------------ | ------------------------------------------ |
-| `bookings`          | (`status`, `start_date`, `end_date`) | Cek ketersediaan dan filter pesanan        |
-| `bookings`          | (`status`, `expires_at`)             | Job kedaluwarsa                            |
-| `bookings`          | (`user_id`, `created_at`)            | Riwayat penyewa                            |
-| `booking_items`     | `equipment_id`                       | Cek ketersediaan dan alat terlaris         |
-| `unit_events`       | (`equipment_unit_id`, `created_at`)  | Riwayat per unit                           |
-| `unit_events`       | (`booking_item_id`, `type`)          | Menghitung sisa unit yang belum diserahkan |
-| `financial_records` | (`type`, `transaction_date`)         | Laporan bulanan                            |
-| `reviews`           | (`equipment_id`, `is_hidden`)        | Rating rata-rata                           |
+| Tabel               | Indeks                               | Alasan                                                                           |
+| ------------------- | ------------------------------------ | -------------------------------------------------------------------------------- |
+| `bookings`          | (`status`, `start_date`, `end_date`) | Cek ketersediaan dan filter pesanan                                              |
+| `bookings`          | (`status`, `expires_at`)             | Job kedaluwarsa                                                                  |
+| `bookings`          | (`user_id`, `created_at`)            | Riwayat penyewa                                                                  |
+| `booking_items`     | `equipment_id`                       | Cek ketersediaan dan alat terlaris                                               |
+| `unit_events`       | (`equipment_unit_id`, `created_at`)  | Riwayat per unit                                                                 |
+| `unit_events`       | (`direction`, `created_at`)          | Filter arah masuk/keluar/audit dan ringkasan bulanan pada halaman Log Inventaris |
+| `unit_events`       | (`type`, `created_at`)               | Filter jenis aktivitas mutasi dan riwayat sewa                                   |
+| `unit_events`       | `created_at`                         | Urutan log terbaru secara global dan filter rentang waktu                        |
+| `unit_events`       | (`booking_item_id`, `type`)          | Menghitung sisa unit yang belum diserahkan (ditambahkan bersama modul booking)   |
+| `financial_records` | (`type`, `transaction_date`)         | Laporan bulanan                                                                  |
+| `reviews`           | (`equipment_id`, `is_hidden`)        | Rating rata-rata                                                                 |
 
 ### 4.2 Ketersediaan dan pencegahan dobel booking
 
 Booking dibuat per jenis alat dengan jumlah tertentu, jadi dobel booking tidak bisa dicegah dengan satu constraint `UNIQUE`. Aturannya:
 
-- Stok sebuah alat pada rentang tanggal = jumlah `equipment_units` yang `is_active` dan tidak di-soft-delete, dikurangi total `booking_items.quantity` dari booking yang masih mengunci alat pada rentang yang beririsan.
+- Stok sebuah alat pada rentang tanggal = jumlah `equipment_units` yang `is_active = true`, `status != 'maintenance'`, dan tidak di-soft-delete, dikurangi total `booking_items.quantity` dari booking yang masih mengunci alat pada rentang yang beririsan.
 - Status yang mengunci alat: `pending`, `accepted`, `active`, `cancel_requested`. Status `cancelled`, `rejected`, `expired`, dan `returned` melepas kunci (BR-02).
 - Dua rentang beririsan jika `start_date <= :end` dan `end_date >= :start`.
 - Booking `active` yang sudah melewati `end_date` tetap dianggap mengunci sampai alat dikembalikan.
@@ -355,7 +361,7 @@ Booking dibuat per jenis alat dengan jumlah tertentu, jadi dobel booking tidak b
 
 ### 4.4 Serah terima dan pengembalian
 
-Saat petugas gudang memindai QR, aplikasi memeriksa dalam satu transaksi:
+Saat kasir (atau pemilik/manager) memindai QR, aplikasi memeriksa dalam satu transaksi:
 
 - **Serah terima:** booking berstatus `accepted` atau `active`, `collaterals.status = received` (BR-06, BR-10), unit berstatus `available`, `equipment_id` unit sama dengan salah satu `booking_items`, dan jumlah `handover` pada item itu masih di bawah `quantity` (FR-08.6, FR-08.7). Lalu buat `unit_events`, ubah `equipment_units.status` menjadi `rented`. Booking menjadi `active` begitu unit pertama diserahkan.
 - **Pengembalian:** unit berstatus `rented` dan punya `handover` terakhir tanpa `return`. Buat `unit_events` dengan kondisi, ubah status unit menjadi `available`, dan perbarui `unit_condition`. Booking menjadi `returned` setelah semua unit kembali, dan `returned_at` terisi.
@@ -379,6 +385,14 @@ Semua pembuatan baris keuangan terjadi dalam transaksi yang sama dengan perubaha
 - **Biaya dan pendapatan per unit:** `financial_records` dikelompokkan menurut `equipment_unit_id`. Pendapatan sewa per unit dihitung dari booking yang unitnya tercatat di `unit_events` (FR-13.8).
 - **Rating rata-rata:** rata-rata `reviews.rating` yang `is_hidden = false` per `equipment_id` (FR-14.5, BR-16).
 - **Keterlambatan:** tidak ada kolom khusus. Booking terlambat jika `returned_at` melewati `end_date`, atau `active` dengan `end_date` yang sudah lewat. Hasilnya dipakai kasir untuk mengisi `booking_charges`.
+
+### 4.7 Integritas penghapusan kategori (_Reassign on Delete_)
+
+- Kolom `equipment.category_id` dipertahankan `NOT NULL` dengan foreign key ke `categories.id` (`ON DELETE NO ACTION` / `RESTRICT`), sehingga setiap jenis alat selalu memiliki kategori yang valid (BR-18).
+- Karena `equipment` menggunakan soft delete (`deleted_at`), pengecekan keterkaitan kategori mencakup seluruh baris `equipment` baik aktif maupun yang sudah diarsipkan (`withTrashed()`).
+- Jika kategori tidak direferensikan oleh alat mana pun (aktif maupun arsip), baris `categories` dihapus langsung.
+- Jika kategori masih direferensikan oleh satu atau lebih alat, aplikasi mewajibkan `replacement_category_id` yang valid dan berbeda dari kategori asal. Di dalam satu `DB::transaction`, keberadaan dan perbedaan kategori pengganti diverifikasi ulang (melempar error validasi dan membatalkan transaksi bila terjadi _race condition_), lalu seluruh baris `equipment` terkait (termasuk yang di-soft-delete) diperbarui `category_id`-nya ke kategori pengganti sebelum baris `categories` asal dihapus (FR-06.6, BR-18).
+- Jika kategori yang masih direferensikan adalah satu-satunya kategori yang tersisa, penghapusan ditolak di sisi validasi server dan dinonaktifkan di antarmuka hingga kategori pengganti tersedia.
 
 ## 5. Tabel Bawaan Laravel
 
@@ -406,16 +420,18 @@ Keputusan perancangan yang perlu diketahui saat membaca atau mengubah skema ini.
 7. **`bookings.expires_at` ditambahkan** agar job kedaluwarsa cukup membandingkan satu kolom berindeks.
 8. **Tidak ada tabel `payments` terpisah.** Pembayaran DP, pelunasan, dan denda terwakili oleh `down_payments`, `bookings.payment_status`, `booking_charges`, dan `financial_records`.
 9. **Nilai `unit_condition` (`good`, `minor_damage`, `major_damage`) adalah asumsi.** Daftar nilai kondisi belum ditetapkan di PRD.
+10. **`unit_events` disatukan sebagai _append-only ledger_ untuk seluruh keluar-masuk inventaris dan sewa.** Daripada memisahkan tabel mutasi gudang dan tabel serah terima sewa, semua siklus hidup unit (`stock_in`, `maintenance_out`, `maintenance_in`, `deactivated`, `reactivated`, `retired`, `condition_updated`, `handover`, `return`) dicatat di satu tabel kronologis dengan kolom `direction` (`in`, `out`, `neutral`) dan status `equipment_units.status = maintenance` agar unit yang diservis otomatis keluar dari ketersediaan sewa tanpa menonaktifkan rotasinya. Kolom relasi `booking_id` dan `booking_item_id` bersifat nullable dan ditambahkan bersama migration modul booking.
+11. **`equipment.category_id` tetap `NOT NULL` tanpa `ON DELETE SET NULL` atau `CASCADE`.** Untuk mencegah alat kehilangan kategori maupun terhapus tidak sengaja saat kategori dihapus, penghapusan kategori yang masih direferensikan alat (termasuk yang sudah di-soft-delete) menggunakan pola _reassign on delete_ secara atomik dalam transaksi (bagian 4.7, BR-18).
 
 ## 7. Hal yang Bergantung pada Open Questions
 
-| Open Question                       | Dampak pada skema                                                                                                                                                                                                          |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Penentuan unit saat booking      | Skema mengasumsikan unit ditetapkan saat serah terima (lewat `unit_events`). Jika unit harus dipilih saat booking, `booking_items` perlu relasi ke unit                                                                    |
-| 2. Tarif denda dan ganti rugi       | `booking_charges.amount` diinput manual oleh kasir. Jika nanti memakai daftar harga per alat, perlu kolom atau tabel tarif                                                                                                 |
-| 3. Pembatalan dan perubahan booking | Pengembalian DP baru terwakili oleh status `down_payments.refunded`. Pengeluaran akibat refund belum punya kategori di `financial_records`. Perubahan booking (tanggal atau alat) belum dimodelkan                         |
-| 4. Keterlambatan                    | Tidak ada status atau kolom khusus, keterlambatan dihitung dari tanggal (bagian 4.6)                                                                                                                                       |
-| 6. Hak akses per peran              | Cukup satu kolom `users.role`. Matriks akses diterapkan di aplikasi, bukan di database. Peran `admin` berlaku sebagai super admin; hak akses dinamis per pengguna ditunda, jadi tidak ada tabel `roles` atau `permissions` |
-| 7. DP pada booking kedaluwarsa      | Status DP tetap `pending_verification` atau `confirmed` pada booking `expired`. Penyelesaiannya menunggu keputusan                                                                                                         |
+| Open Question                       | Dampak pada skema                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Penentuan unit saat booking      | Skema mengasumsikan unit ditetapkan saat serah terima (lewat `unit_events`). Jika unit harus dipilih saat booking, `booking_items` perlu relasi ke unit                                                                                                                                                                                                                                                      |
+| 2. Tarif denda dan ganti rugi       | `booking_charges.amount` diinput manual oleh kasir. Jika nanti memakai daftar harga per alat, perlu kolom atau tabel tarif                                                                                                                                                                                                                                                                                   |
+| 3. Pembatalan dan perubahan booking | Pengembalian DP baru terwakili oleh status `down_payments.refunded`. Pengeluaran akibat refund belum punya kategori di `financial_records`. Perubahan booking (tanggal atau alat) belum dimodelkan                                                                                                                                                                                                           |
+| 4. Keterlambatan                    | Tidak ada status atau kolom khusus, keterlambatan dihitung dari tanggal (bagian 4.6)                                                                                                                                                                                                                                                                                                                         |
+| 6. Hak akses per peran              | Cukup satu kolom `users.role`. Matriks akses diterapkan di aplikasi, bukan di database. Peran `admin` berlaku sebagai super admin; pemisahan kasir (pesanan, pelanggan, pembayaran, KTP, scan QR serah terima/pengembalian) dan petugas gudang (khusus inventaris & log gudang) sudah ditetapkan di PRD bagian 6.12; hak akses dinamis per pengguna ditunda, jadi tidak ada tabel `roles` atau `permissions` |
+| 7. DP pada booking kedaluwarsa      | Status DP tetap `pending_verification` atau `confirmed` pada booking `expired`. Penyelesaiannya menunggu keputusan                                                                                                                                                                                                                                                                                           |
 
 Beranda (landing page) tidak membutuhkan tabel karena isi profil usaha statis di MVP.

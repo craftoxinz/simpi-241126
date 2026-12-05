@@ -6,7 +6,7 @@
 | ----------------------- | --------------------- |
 | **Versi**               | 0.3 (Draft)           |
 | **Dibuat**              | 27 November 2026      |
-| **Terakhir diperbarui** | 30 November 2026      |
+| **Terakhir diperbarui** | 6 Desember 2026       |
 | **Pembuat**             | Randie Syaeful Azahli |
 | **Status**              | Draft                 |
 
@@ -86,11 +86,11 @@ Kasir, petugas gudang, pemilik/manager toko, dan admin (super admin) disebut ber
 
 ### 4.2 Kasir
 
-Melayani penyewa di konter. Kebutuhannya: melihat pesanan masuk, menerima atau menolak booking, mengonfirmasi DP dan pelunasan, mencatat denda atau ganti rugi, menerima dan mengembalikan jaminan KTP, dan memutuskan pengajuan pembatalan.
+Melayani penyewa di konter dan mengelola alur transaksi sewa dari awal sampai selesai. Kebutuhannya: melihat pesanan masuk, menerima atau menolak booking, mengonfirmasi DP dan pelunasan, menerima dan mengembalikan jaminan KTP, melakukan serah terima dan pengembalian lewat scan QR-Code beserta pencatatan kondisi unit saat pengembalian, mencatat denda atau ganti rugi, memutuskan pengajuan pembatalan, serta melihat daftar pelanggan dan riwayatnya.
 
 ### 4.3 Petugas Gudang
 
-Mengelola alat fisik. Kebutuhannya: serah terima dan pengembalian yang cepat lewat scan QR-Code, pencatatan kondisi tiap unit, serta pengelolaan data alat dan unit.
+Mengelola inventaris dan aset fisik di luar konteks serah terima/pengembalian sewa. Kebutuhannya: mengelola daftar alat, kategori alat, unit fisik, foto katalog, dan cetak QR-Code; mencatat mutasi barang masuk/keluar gudang (stok masuk, kirim/selesai perawatan, keluarkan/aktifkan rotasi, arsip unit, audit kondisi); serta memantau log inventaris. Tidak memiliki akses ke pesanan, pelanggan, laporan, dan keuangan.
 
 ### 4.4 Pemilik/Manager Toko
 
@@ -110,7 +110,7 @@ Bukan aktor manusia. Sistem bertugas generate QR-Code, membaca QR lewat kamera, 
 
 - Katalog alat dan booking online.
 - Invoice digital serta pelacakan DP dan pelunasan.
-- Dashboard staf: pesanan, inventaris, laporan.
+- Dashboard staf: pesanan, inventaris (daftar alat, unit fisik, kategori alat, log inventaris), laporan.
 - Generate, cetak, dan scan QR-Code per unit.
 - Riwayat pemakaian per unit dan riwayat penyewaan per pelanggan.
 - Pencatatan keuangan sederhana: pemasukan, pengeluaran, denda/ganti rugi, dan laporan surplus/defisit bulanan.
@@ -129,7 +129,7 @@ Bukan aktor manusia. Sistem bertugas generate QR-Code, membaca QR lewat kamera, 
 | Laporan keuangan formal                                | Neraca (laporan posisi keuangan) dan catatan atas laporan keuangan sesuai SAK EMKM                                 |
 | Penyusutan aset dan EBIT                               | Membutuhkan keputusan metode penyusutan dan masa manfaat tiap alat                                                 |
 | Perhitungan pajak, rekonsiliasi bank, jurnal akuntansi | Di luar kebutuhan pencatatan sederhana pada MVP                                                                    |
-| Pengaturan hak akses kustom per pengguna               | Pada MVP hanya ada tiga peran tetap                                                                                |
+| Pengaturan hak akses kustom per pengguna               | Pada MVP hanya ada empat peran staf tetap (admin, kasir, petugas gudang, pemilik/manager)                          |
 | Pengaturan profil usaha oleh pemilik/manager           | Pada MVP isi profil di beranda (nama, logo, kontak, alamat, jam operasional) bersifat statis dan diubah lewat kode |
 
 Pada MVP, pembayaran DP dan pelunasan dikonfirmasi manual oleh kasir.
@@ -187,20 +187,22 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = nice-to-have.
 
 ### 6.5 Dashboard (FR-05)
 
-| ID      | Requirement                                                                                                                                                            | Prioritas |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| FR-05.1 | Staf melihat daftar seluruh pesanan masuk beserta statusnya (pending, accepted, active, returned, cancelled, rejected, cancel_requested, expired) dalam satu tampilan  | P0        |
-| FR-05.2 | Dashboard menampilkan ringkasan: total pesanan dan alat sedang keluar (semua staf); pemasukan, pengeluaran, dan surplus/defisit bulan berjalan (hanya pemilik/manager) | P0        |
-| FR-05.3 | Staf dapat melihat pesanan terbaru dan memfilter berdasarkan status                                                                                                    | P1        |
+| ID      | Requirement                                                                                                                                                                                                                   | Prioritas |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| FR-05.1 | Kasir dan pemilik/manager (serta admin) melihat daftar seluruh pesanan masuk beserta statusnya (pending, accepted, active, returned, cancelled, rejected, cancel_requested, expired) dalam satu tampilan                      | P0        |
+| FR-05.2 | Dashboard menampilkan ringkasan sesuai peran: stok & status unit/perawatan (petugas gudang); total pesanan & alat sedang keluar (kasir); pemasukan, pengeluaran, dan surplus/defisit bulan berjalan (pemilik/manager & admin) | P0        |
+| FR-05.3 | Kasir dan pemilik/manager (serta admin) dapat melihat pesanan terbaru dan memfilter berdasarkan status                                                                                                                        | P1        |
 
 ### 6.6 Manajemen Inventaris (FR-06)
 
-| ID      | Requirement                                                                                                       | Prioritas |
-| ------- | ----------------------------------------------------------------------------------------------------------------- | --------- |
-| FR-06.1 | Petugas gudang dan pemilik/manager dapat menambah, mengubah, dan menghapus data alat (jenis/model)                | P0        |
-| FR-06.2 | Petugas gudang dan pemilik/manager dapat mengelola unit fisik di bawah tiap alat (stok per unit, kondisi, status) | P0        |
-| FR-06.3 | Status unit: tersedia, disewa, dikembalikan (dan kondisi terakhir)                                                | P0        |
-| FR-06.4 | Petugas gudang dan pemilik/manager dapat mengunggah foto alat                                                     | P0        |
+| ID      | Requirement                                                                                                                                                                                                                                                                                                                                                                                                                                         | Prioritas |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| FR-06.1 | Petugas gudang dan pemilik/manager (serta admin) dapat menambah, mengubah, dan menghapus (soft delete) data jenis/model alat pada halaman **Daftar Alat** (metadata katalog, harga sewa, status tayang katalog, serta ringkasan stok siap sewa per model; pencarian dan filter kategori/status katalog)                                                                                                                                             | P0        |
+| FR-06.2 | Petugas gudang dan pemilik/manager (serta admin) dapat mengelola unit fisik secara terpusat lintas seluruh alat pada halaman **Unit Fisik** (pencarian, filter alat/status/kondisi/rotasi, pelacakan unit rusak/perawatan) maupun melalui tab unit di halaman detail tiap alat                                                                                                                                                                      | P0        |
+| FR-06.3 | Status unit: tersedia (`available`), disewa (`rented`), dalam perawatan (`maintenance`), serta rotasi aktif/nonaktif dan kondisi terakhir (`good`, `minor_damage`, `major_damage`)                                                                                                                                                                                                                                                                  | P0        |
+| FR-06.4 | Petugas gudang dan pemilik/manager (serta admin) dapat mengunggah, mengatur urutan, menetapkan foto utama, dan menghapus foto galeri alat                                                                                                                                                                                                                                                                                                           | P0        |
+| FR-06.5 | Petugas gudang dan pemilik/manager (serta admin) dapat mencatat mutasi keluar-masuk gudang di luar serah terima/pengembalian sewa (stok masuk, kirim/selesai perawatan, keluarkan/aktifkan rotasi, arsip unit, audit kondisi); setiap perubahan siklus hidup tercatat otomatis                                                                                                                                                                      | P0        |
+| FR-06.6 | Petugas gudang dan pemilik/manager (serta admin) dapat mengelola **Kategori Alat** (tambah dan ubah nama, slug, deskripsi opsional, serta ikon opsional; cari berdasarkan nama/slug/deskripsi dengan paginasi; pantau jumlah alat aktif per kategori yang tertaut langsung ke **Daftar Alat** terfilter; serta hapus); penghapusan kategori yang masih direferensikan alat (aktif maupun arsip) mewajibkan pemindahan ke kategori pengganti (BR-18) | P0        |
 
 ### 6.7 QR-Code per Unit (FR-07)
 
@@ -217,18 +219,18 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = nice-to-have.
 | FR-08.1 | Halaman scanner membaca QR-Code lewat kamera perangkat                                                                                  | P0        |
 | FR-08.2 | Alternatif input manual ID unit bila kamera tidak tersedia atau QR rusak                                                                | P0        |
 | FR-08.3 | Hasil scan menampilkan nama alat, ID unit, dan nama penyewa (order terkait)                                                             | P0        |
-| FR-08.4 | Petugas gudang (atau pemilik/manager) dapat mengonfirmasi serah terima dan pengembalian; status unit dan order diperbarui otomatis      | P0        |
+| FR-08.4 | Kasir (atau pemilik/manager) dapat mengonfirmasi serah terima dan pengembalian; status unit dan order diperbarui otomatis               | P0        |
 | FR-08.5 | Setiap scan tercatat sebagai event pada riwayat unit                                                                                    | P0        |
 | FR-08.6 | Sistem menolak aksi yang tidak valid (mis. serah terima unit yang tidak terkait order, atau pengembalian unit yang tidak sedang disewa) | P1        |
 | FR-08.7 | Sistem menolak serah terima yang melanggar BR-06                                                                                        | P1        |
 | FR-08.8 | Kasir (atau pemilik/manager) mencatat penerimaan jaminan KTP sebelum serah terima dan pengembaliannya setelah pelunasan (BR-10)         | P0        |
 
-### 6.9 Riwayat Pemakaian & Kondisi per Unit (FR-09)
+### 6.9 Riwayat Pemakaian & Log Keluar-Masuk Inventaris (FR-09)
 
-| ID      | Requirement                                                                                    | Prioritas |
-| ------- | ---------------------------------------------------------------------------------------------- | --------- |
-| FR-09.1 | Staf dapat melihat riwayat pemakaian tiap unit (siapa, kapan, event serah terima/pengembalian) | P0        |
-| FR-09.2 | Petugas gudang (atau pemilik/manager) dapat mencatat kondisi unit saat pengembalian            | P1        |
+| ID      | Requirement                                                                                                                                                                                                                                                       | Prioritas |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| FR-09.1 | Staf dapat melihat log keluar-masuk inventaris secara global (halaman Log Inventaris) maupun riwayat per alat/unit (petugas, waktu, arah masuk/keluar/audit, jenis aktivitas, kondisi, dan catatan; mencakup mutasi gudang maupun serah terima/pengembalian sewa) | P0        |
+| FR-09.2 | Kasir (atau pemilik/manager) dapat mencatat kondisi unit saat pengembalian sewa; petugas gudang (atau pemilik/manager) dapat mencatat kondisi unit saat mutasi perawatan/gudang                                                                                   | P1        |
 
 ### 6.10 Laporan (FR-10)
 
@@ -257,26 +259,26 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = nice-to-have.
 | FR-12.5 | Penyewa wajib registrasi akun (nama, email, nomor WhatsApp, dan kata sandi) dan login sebelum membuat booking (BR-05)        | P0        |
 | FR-12.6 | Penyewa dapat login, logout, dan mengatur ulang kata sandi                                                                   | P1        |
 
-**Matriks hak akses (asumsi awal, lihat Open Question 6):**
+**Matriks hak akses (lihat catatan pada Open Question 6):**
 
-| Fitur / Aksi                                                                               | Admin | Kasir | Petugas Gudang | Pemilik/Manager |
-| ------------------------------------------------------------------------------------------ | :---: | :---: | :------------: | :-------------: |
-| Melihat daftar dan detail pesanan                                                          |   ✓   |   ✓   |       ✓        |        ✓        |
-| Menerima atau menolak booking, dan memutuskan pengajuan pembatalan (FR-02.6, FR-02.8)      |   ✓   |   ✓   |       –        |        ✓        |
-| Mengonfirmasi DP dan pelunasan (FR-04)                                                     |   ✓   |   ✓   |       –        |        ✓        |
-| Mencatat jaminan KTP, penerimaan dan pengembalian (FR-08.8)                                |   ✓   |   ✓   |       –        |        ✓        |
-| Mencatat denda dan ganti rugi (FR-13.2)                                                    |   ✓   |   ✓   |       –        |        ✓        |
-| Scan QR serah terima dan pengembalian (FR-08)                                              |   ✓   |   –   |       ✓        |        ✓        |
-| Mencatat kondisi unit saat pengembalian (FR-09.2)                                          |   ✓   |   –   |       ✓        |        ✓        |
-| Melihat riwayat pemakaian unit (FR-09.1)                                                   |   ✓   |   ✓   |       ✓        |        ✓        |
-| Mengelola alat, unit, foto, dan mencetak QR (FR-06, FR-07)                                 |   ✓   |   –   |       ✓        |        ✓        |
-| Melihat daftar pelanggan dan riwayatnya (FR-11.2)                                          |   ✓   |   ✓   |       –        |        ✓        |
-| Mencatat dan mengubah pengeluaran (FR-13.3)                                                |   ✓   |   –   |       –        |        ✓        |
-| Mencatat harga beli unit (FR-13.9)                                                         |   ✓   |   –   |       –        |        ✓        |
-| Laporan pendapatan, alat terlaris, dan laporan keuangan (FR-10, FR-13.5, FR-13.6, FR-13.8) |   ✓   |   –   |       –        |        ✓        |
-| Ringkasan keuangan di dashboard (FR-05.2)                                                  |   ✓   |   –   |       –        |        ✓        |
-| Menyembunyikan ulasan (FR-14.6)                                                            |   ✓   |   –   |       –        |        ✓        |
-| Mengelola akun staf (FR-12.4)                                                              |   ✓   |   –   |       –        |        ✓        |
+| Fitur / Aksi                                                                                                       | Admin | Kasir | Petugas Gudang | Pemilik/Manager |
+| ------------------------------------------------------------------------------------------------------------------ | :---: | :---: | :------------: | :-------------: |
+| Melihat daftar dan detail pesanan (FR-05.1, FR-05.3)                                                               |   ✓   |   ✓   |       –        |        ✓        |
+| Menerima atau menolak booking, dan memutuskan pengajuan pembatalan (FR-02.6, FR-02.8)                              |   ✓   |   ✓   |       –        |        ✓        |
+| Mengonfirmasi DP dan pelunasan (FR-04)                                                                             |   ✓   |   ✓   |       –        |        ✓        |
+| Mencatat jaminan KTP, penerimaan dan pengembalian (FR-08.8)                                                        |   ✓   |   ✓   |       –        |        ✓        |
+| Mencatat denda dan ganti rugi (FR-13.2)                                                                            |   ✓   |   ✓   |       –        |        ✓        |
+| Scan QR serah terima dan pengembalian (FR-08)                                                                      |   ✓   |   ✓   |       –        |        ✓        |
+| Mencatat kondisi unit saat pengembalian sewa (FR-09.2)                                                             |   ✓   |   ✓   |       –        |        ✓        |
+| Melihat log keluar-masuk inventaris & riwayat unit (FR-09.1)                                                       |   ✓   |   ✓   |       ✓        |        ✓        |
+| Mengelola daftar alat, unit fisik, kategori alat, foto, mutasi gudang, kondisi gudang, dan cetak QR (FR-06, FR-07) |   ✓   |   –   |       ✓        |        ✓        |
+| Melihat daftar pelanggan dan riwayatnya (FR-11.2)                                                                  |   ✓   |   ✓   |       –        |        ✓        |
+| Mencatat dan mengubah pengeluaran (FR-13.3)                                                                        |   ✓   |   –   |       –        |        ✓        |
+| Mencatat harga beli unit (FR-13.9)                                                                                 |   ✓   |   –   |       –        |        ✓        |
+| Laporan pendapatan, alat terlaris, dan laporan keuangan (FR-10, FR-13.5, FR-13.6, FR-13.8)                         |   ✓   |   –   |       –        |        ✓        |
+| Ringkasan keuangan di dashboard (FR-05.2)                                                                          |   ✓   |   –   |       –        |        ✓        |
+| Menyembunyikan ulasan (FR-14.6)                                                                                    |   ✓   |   –   |       –        |        ✓        |
+| Mengelola akun staf (FR-12.4)                                                                                      |   ✓   |   –   |       –        |        ✓        |
 
 ### 6.13 Pencatatan Keuangan (FR-13)
 
@@ -340,15 +342,15 @@ Halaman awal situs yang memperkenalkan usaha kepada calon penyewa. Isi profil us
 
 1. Penyewa datang mengambil alat.
 2. Kasir menerima KTP penyewa sebagai jaminan dan mencatatnya.
-3. Petugas gudang membuka halaman QR Scan dan memindai QR pada unit.
+3. Kasir membuka halaman QR Scan dan memindai QR pada unit.
 4. Sistem menampilkan alat, ID unit, dan penyewa terkait.
-5. Petugas gudang menekan _Konfirmasi Serah Terima_; status unit menjadi **disewa**, order menjadi **active**, event tercatat di riwayat unit.
+5. Kasir menekan _Konfirmasi Serah Terima_; status unit menjadi **disewa**, order menjadi **active**, event tercatat di riwayat unit.
 
 ### 7.3 Pengembalian
 
 1. Penyewa mengembalikan alat.
-2. Petugas gudang memindai QR unit dan menekan _Konfirmasi Pengembalian_.
-3. Petugas gudang mencatat kondisi unit; status unit menjadi **tersedia/dikembalikan**, order menjadi **returned**.
+2. Kasir memindai QR unit dan menekan _Konfirmasi Pengembalian_.
+3. Kasir mencatat kondisi unit; status unit menjadi **tersedia/dikembalikan**, order menjadi **returned**.
 4. Jika ada keterlambatan atau kerusakan, kasir mencatat denda atau ganti rugi pada booking tersebut.
 5. Penyewa membayar pelunasan (total sewa dikurangi DP) dan pembayaran tambahan berupa denda atau ganti rugi, bila ada; kasir mengonfirmasi pembayaran dan pemasukan tercatat.
 6. Setelah pembayaran selesai, kasir mengembalikan KTP jaminan dan mencatat pengembaliannya.
@@ -374,17 +376,17 @@ Model data dan skema database (tabel, kolom, relasi, indeks, dan aturan data) di
 
 ## 9. Requirements Non-Fungsional
 
-| ID     | Kategori           | Requirement                                                                                                                                                                                                   |
-| ------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| NFR-01 | Integritas data    | Tidak boleh terjadi dobel booking pada alat dan rentang tanggal yang sama, termasuk saat akses konkuren                                                                                                       |
-| NFR-02 | Keamanan           | Rute staf dilindungi autentikasi dan otorisasi berbasis peran (kasir, petugas gudang, pemilik/manager); hak akses diperiksa di sisi server, bukan hanya disembunyikan di tampilan; input divalidasi di server |
-| NFR-03 | Usability          | Antarmuka user-friendly; alur booking dan scan dapat diselesaikan tanpa pelatihan khusus                                                                                                                      |
-| NFR-04 | Responsif          | Katalog, booking, dan scanner dapat dipakai di ponsel; scanner untuk petugas gudang harus ramah perangkat mobile                                                                                              |
-| NFR-05 | Akurasi            | Scan QR memperbarui status unit dengan benar; diuji dalam skenario uji akurasi scan                                                                                                                           |
-| NFR-06 | Performa           | Halaman katalog dan dashboard termuat dalam waktu wajar pada koneksi seluler umum                                                                                                                             |
-| NFR-07 | Ketersediaan data  | Status ketersediaan selalu mencerminkan data terbaru setelah booking, pembatalan, penolakan, kedaluwarsa, dan scan                                                                                            |
-| NFR-08 | Dokumentasi        | Tersedia panduan instalasi dan penggunaan                                                                                                                                                                     |
-| NFR-09 | Akurasi nilai uang | Nominal disimpan dengan tipe yang akurat (bukan floating point) agar total laporan tidak meleset                                                                                                              |
+| ID     | Kategori           | Requirement                                                                                                                                                                                                          |
+| ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NFR-01 | Integritas data    | Tidak boleh terjadi dobel booking pada alat dan rentang tanggal yang sama, termasuk saat akses konkuren                                                                                                              |
+| NFR-02 | Keamanan           | Rute staf dilindungi autentikasi dan otorisasi berbasis peran (admin, kasir, petugas gudang, pemilik/manager); hak akses diperiksa di sisi server, bukan hanya disembunyikan di tampilan; input divalidasi di server |
+| NFR-03 | Usability          | Antarmuka user-friendly; alur booking dan scan dapat diselesaikan tanpa pelatihan khusus                                                                                                                             |
+| NFR-04 | Responsif          | Katalog, booking, dan scanner dapat dipakai di ponsel; scanner untuk kasir/staf harus ramah perangkat mobile                                                                                                         |
+| NFR-05 | Akurasi            | Scan QR memperbarui status unit dengan benar; diuji dalam skenario uji akurasi scan                                                                                                                                  |
+| NFR-06 | Performa           | Halaman katalog dan dashboard termuat dalam waktu wajar pada koneksi seluler umum                                                                                                                                    |
+| NFR-07 | Ketersediaan data  | Status ketersediaan selalu mencerminkan data terbaru setelah booking, pembatalan, penolakan, kedaluwarsa, dan scan                                                                                                   |
+| NFR-08 | Dokumentasi        | Tersedia panduan instalasi dan penggunaan                                                                                                                                                                            |
+| NFR-09 | Akurasi nilai uang | Nominal disimpan dengan tipe yang akurat (bukan floating point) agar total laporan tidak meleset                                                                                                                     |
 
 ## 10. Rekomendasi Stack Teknis
 
@@ -452,6 +454,13 @@ Aturan bisnis adalah kebijakan usaha yang menentukan kapan dan bagaimana fungsi 
 | rejected         | Ditolak kasir                                                               |
 | expired          | Tidak diproses kasir dalam 7 x 24 jam                                       |
 
+### 11.5 Inventaris dan Kategori
+
+| ID    | Aturan                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| BR-18 | Setiap jenis alat wajib terhubung ke tepat satu kategori. Kategori yang masih direferensikan oleh jenis alat (baik aktif maupun yang sudah diarsipkan/soft delete) tidak dapat dihapus secara langsung — penghapusan mewajibkan pemindahan seluruh alat terkait ke kategori pengganti secara atomik (_reassign on delete_), dan kategori terakhir tidak dapat dihapus selama masih dipakai.            |
+| BR-19 | Pemantauan katalog model alat (**Daftar Alat**) dipisahkan dari pemantauan operasional aset fisik (**Unit Fisik**). Daftar Alat menampilkan metadata katalog, harga sewa, status tayang, dan ringkasan stok siap sewa; sedangkan status operasional, kondisi/kerusakan, perawatan, rotasi, dan mutasi gudang dikelola di **Unit Fisik** serta detail alat, dan terekam otomatis di **Log Inventaris**. |
+
 ## 12. Open Questions
 
 Hal-hal yang belum dijelaskan di proposal dan perlu diputuskan sebelum atau selama implementasi:
@@ -461,7 +470,7 @@ Hal-hal yang belum dijelaskan di proposal dan perlu diputuskan sebelum atau sela
 3. **Pembatalan dan perubahan booking:** aturan dasar sudah ditetapkan (penyewa membatalkan sendiri dalam 6 jam, setelahnya lewat pengajuan). Belum ditentukan: siapa yang memutuskan pengajuan (kasir atau pemilik/manager), apakah DP dikembalikan penuh saat booking dibatalkan, dan apakah booking boleh diubah (tanggal atau alat) tanpa dibatalkan.
 4. **Keterlambatan pengembalian:** belum ada aturan denda atau status "terlambat".
 5. **Mockup menampilkan kolom dan menu tambahan** (Customers, Settings, tombol "Tambah ke Tas", harga spesial). Perlu diputuskan mana yang masuk MVP.
-6. **Hak akses per peran:** matriks di bagian 6.12 adalah asumsi awal (mis. pengeluaran dan laporan keuangan hanya untuk pemilik/manager; kasir tidak mengelola inventaris). Perlu dikonfirmasi, termasuk apakah kasir boleh mencatat pengeluaran operasional kecil dan apakah petugas gudang perlu melihat ringkasan pesanan.
+6. **Hak akses per peran:** pemisahan utama pada matriks bagian 6.12 sudah ditetapkan — petugas gudang khusus mengelola inventaris (daftar alat, unit fisik, kategori alat, cetak QR, mutasi keluar-masuk gudang, dan log inventaris) tanpa akses ke pesanan, pelanggan, serah terima/pengembalian sewa, laporan, maupun keuangan; kasir mengelola pesanan, pelanggan, pembayaran, KTP, serta scan QR serah terima dan pengembalian sewa; laporan & keuangan hanya untuk pemilik/manager (dan admin). Hal yang masih terbuka untuk dikonfirmasi: apakah kasir boleh mencatat pengeluaran operasional kecil.
 7. **DP yang sudah dibayar tetapi booking kedaluwarsa:** jika penyewa sudah membayar DP tetapi kasir tidak memproses dalam 7 x 24 jam, bagaimana perlakuan uang DP tersebut (dikembalikan otomatis, atau kasir wajib menyelesaikannya secara manual)?
 
 ## 13. Kriteria Keberhasilan
