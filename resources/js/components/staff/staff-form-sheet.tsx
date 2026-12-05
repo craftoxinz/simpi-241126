@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { useEffect } from 'react';
 import StaffController from '@/actions/App/Http/Controllers/StaffController';
 import { FormLabel } from '@/components/form-label';
@@ -89,7 +89,7 @@ export function StaffFormSheet({
         });
     }, [open, staff, defaultRole, clearErrors, setData]);
 
-    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
 
         if (isEditing) {

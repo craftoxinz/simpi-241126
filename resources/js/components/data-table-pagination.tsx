@@ -40,7 +40,7 @@ type Props<T> = {
     itemLabel?: string;
     pageSizeOptions?: readonly number[];
     onPageChange: (url: string | null) => void;
-    onPerPageChange: (perPage: number) => void;
+    onPerPageChange?: (perPage: number) => void;
 };
 
 const defaultPageSizeOptions = [10, 20, 30, 50] as const;
@@ -64,13 +64,14 @@ export function DataTablePagination<T>({
 
     return (
         <div className="flex flex-col gap-3 px-1 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground tabular-nums">
                 {pagination.total > 0 &&
                 pagination.from !== null &&
                 pagination.to !== null ? (
                     <>
-                        Menampilkan {pagination.from}–{pagination.to} dari{' '}
-                        {pagination.total} {itemLabel}.
+                        Menampilkan {pagination.from.toLocaleString('id-ID')}–
+                        {pagination.to.toLocaleString('id-ID')} dari{' '}
+                        {pagination.total.toLocaleString('id-ID')} {itemLabel}.
                     </>
                 ) : (
                     <>0 {itemLabel}.</>
@@ -78,47 +79,55 @@ export function DataTablePagination<T>({
             </p>
 
             <div className="flex flex-wrap items-center justify-between gap-4 sm:justify-end lg:gap-8">
-                <div className="flex items-center gap-2">
-                    <Label
-                        htmlFor={perPageSelectId}
-                        className="text-sm font-medium whitespace-nowrap"
-                    >
-                        Baris per halaman
-                    </Label>
-                    <Select
-                        items={perPageItems}
-                        value={String(pagination.per_page)}
-                        onValueChange={(value) => {
-                            if (value) {
-                                onPerPageChange(Number(value));
-                            }
-                        }}
-                    >
-                        <SelectTrigger
-                            id={perPageSelectId}
-                            size="sm"
-                            className="w-20"
+                {onPerPageChange && (
+                    <div className="flex items-center gap-2">
+                        <Label
+                            htmlFor={perPageSelectId}
+                            className="text-sm font-medium whitespace-nowrap"
                         >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent side="top" alignItemWithTrigger={false}>
-                            <SelectGroup>
-                                {perPageItems.map((item) => (
-                                    <SelectItem
-                                        key={item.value}
-                                        value={item.value}
-                                    >
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-                </div>
+                            Baris per halaman
+                        </Label>
+                        <Select
+                            items={perPageItems}
+                            value={String(pagination.per_page)}
+                            onValueChange={(value) => {
+                                if (
+                                    value &&
+                                    Number(value) !== pagination.per_page
+                                ) {
+                                    onPerPageChange(Number(value));
+                                }
+                            }}
+                        >
+                            <SelectTrigger
+                                id={perPageSelectId}
+                                size="sm"
+                                className="w-20"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent
+                                side="top"
+                                alignItemWithTrigger={false}
+                            >
+                                <SelectGroup>
+                                    {perPageItems.map((item) => (
+                                        <SelectItem
+                                            key={item.value}
+                                            value={item.value}
+                                        >
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                )}
 
-                <div className="flex items-center justify-center text-sm font-medium whitespace-nowrap">
-                    Halaman {pagination.current_page} dari{' '}
-                    {pagination.last_page}
+                <div className="flex items-center justify-center text-sm font-medium whitespace-nowrap tabular-nums">
+                    Halaman {pagination.current_page.toLocaleString('id-ID')}{' '}
+                    dari {pagination.last_page.toLocaleString('id-ID')}
                 </div>
 
                 <Pagination

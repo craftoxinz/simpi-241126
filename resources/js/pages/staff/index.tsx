@@ -624,6 +624,9 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
 StaffIndex.layout = {
     breadcrumbs: [
         {
+            title: 'Kelola Akun',
+        },
+        {
             title: 'Akun Staf',
             href: staffIndex(),
         },

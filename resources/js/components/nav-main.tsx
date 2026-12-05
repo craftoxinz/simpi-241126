@@ -7,6 +7,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { toUrl } from '@/lib/utils';
 import type { NavItem } from '@/types';
 
 export function NavMain({
@@ -16,7 +17,17 @@ export function NavMain({
     label?: string;
     items: readonly NavItem[];
 }) {
-    const { isCurrentUrl } = useCurrentUrl();
+    const { currentUrl, isCurrentUrl } = useCurrentUrl();
+
+    const isItemActive = (href: NavItem['href']): boolean => {
+        if (isCurrentUrl(href)) {
+            return true;
+        }
+
+        const targetPath = toUrl(href).replace(/\/+$/, '');
+
+        return targetPath !== '' && currentUrl.startsWith(`${targetPath}/`);
+    };
 
     return (
         <SidebarGroup className="px-2 py-0">
@@ -25,7 +36,7 @@ export function NavMain({
                 {items.map((item) => (
                     <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
-                            isActive={isCurrentUrl(item.href)}
+                            isActive={isItemActive(item.href)}
                             tooltip={{ children: item.title }}
                             render={
                                 <Link href={item.href} prefetch>

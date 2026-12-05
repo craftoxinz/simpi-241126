@@ -4,7 +4,7 @@ import type { UserRole } from '@/types/auth';
 
 export type BreadcrumbItem = {
     title: string;
-    href: NonNullable<InertiaLinkProps['href']>;
+    href?: NonNullable<InertiaLinkProps['href']>;
 };
 
 export type NavItem = {
