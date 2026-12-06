@@ -62,7 +62,7 @@ class CategoryController extends Controller
                     'equipment_count' => (int) ($category->equipment_count ?? 0),
                     'archived_equipment_count' => (int) ($category->archived_equipment_count ?? 0),
                 ]),
-            'categoryOptions' => Inertia::optional(fn (): array => Category::query()
+            'categoryOptions' => fn (): array => Category::query()
                 ->select(['id', 'name'])
                 ->orderBy('name')
                 ->orderBy('id')
@@ -72,7 +72,7 @@ class CategoryController extends Controller
                     'id' => (int) $category->id,
                     'name' => (string) $category->name,
                 ])
-                ->all()),
+                ->all(),
             'filters' => [
                 'search' => $search,
             ],

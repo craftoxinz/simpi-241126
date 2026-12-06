@@ -61,7 +61,7 @@ type Filters = {
 
 type Props = {
     categories: PaginatedData<CategoryItem>;
-    categoryOptions?: CategoryOption[];
+    categoryOptions: CategoryOption[];
     filters: Filters;
 };
 

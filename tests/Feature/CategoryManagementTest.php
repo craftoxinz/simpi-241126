@@ -267,17 +267,13 @@ test('categories index includes equipment counts, omits unused timestamps, and s
             ->where('categories.data.0.archived_equipment_count', 1)
             ->missing('categories.data.0.created_at')
             ->missing('categories.data.0.updated_at')
-            ->missing('categoryOptions')
+            ->has('categoryOptions', 2)
+            ->where('categoryOptions.0.id', $carrier->id)
+            ->where('categoryOptions.1.id', $tenda->id)
             ->reloadOnly(['categories', 'filters'], fn (Assert $reload) => $reload
                 ->has('categories.data', 1)
                 ->where('filters.search', 'tenda')
                 ->missing('categoryOptions')
-            )
-            ->reloadOnly('categoryOptions', fn (Assert $reload) => $reload
-                ->missing('categories')
-                ->has('categoryOptions', 2)
-                ->where('categoryOptions.0.id', $carrier->id)
-                ->where('categoryOptions.1.id', $tenda->id)
             )
         );
 });
