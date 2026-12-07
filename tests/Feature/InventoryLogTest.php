@@ -306,6 +306,66 @@ test('quick warehouse movement actions update unit state, stock counts, and ledg
     expect(UnitEvent::query()->where('equipment_unit_id', $unit->id)->count())->toBe(4);
 });
 
+test('completing maintenance or reactivating without notes clears stale unit notes while preserving event history', function () {
+    $staff = User::factory()->warehouseStaff()->create();
+    $equipment = Equipment::factory()->create();
+    $unit = EquipmentUnit::factory()->for($equipment)->create([
+        'status' => EquipmentUnitStatus::Available,
+        'unit_condition' => EquipmentUnitCondition::Good,
+    ]);
+
+    $this->actingAs($staff)
+        ->post(route('equipment.units.movements.store', [$equipment, $unit]), [
+            'type' => UnitEventType::MaintenanceOut->value,
+            'unit_condition' => EquipmentUnitCondition::MinorDamage->value,
+            'notes' => 'Resleting luar macet, masuk jahit',
+        ])
+        ->assertRedirect();
+
+    expect($unit->fresh()->notes)->toBe('Resleting luar macet, masuk jahit');
+
+    $this->actingAs($staff)
+        ->post(route('equipment.units.movements.store', [$equipment, $unit]), [
+            'type' => UnitEventType::MaintenanceIn->value,
+            'unit_condition' => EquipmentUnitCondition::Good->value,
+            'notes' => '',
+        ])
+        ->assertRedirect();
+
+    expect($unit->fresh()->notes)->toBeNull();
+
+    $this->actingAs($staff)
+        ->post(route('equipment.units.movements.store', [$equipment, $unit]), [
+            'type' => UnitEventType::Deactivated->value,
+            'unit_condition' => EquipmentUnitCondition::MajorDamage->value,
+            'notes' => 'Frame patah menunggu pengganti',
+        ])
+        ->assertRedirect();
+
+    expect($unit->fresh()->notes)->toBe('Frame patah menunggu pengganti');
+
+    $this->actingAs($staff)
+        ->post(route('equipment.units.movements.store', [$equipment, $unit]), [
+            'type' => UnitEventType::Reactivated->value,
+            'unit_condition' => EquipmentUnitCondition::Good->value,
+            'notes' => '',
+        ])
+        ->assertRedirect();
+
+    expect($unit->fresh()->notes)->toBeNull();
+
+    $this->assertDatabaseHas('unit_events', [
+        'equipment_unit_id' => $unit->id,
+        'type' => UnitEventType::MaintenanceOut->value,
+        'notes' => 'Resleting luar macet, masuk jahit',
+    ]);
+    $this->assertDatabaseHas('unit_events', [
+        'equipment_unit_id' => $unit->id,
+        'type' => UnitEventType::Deactivated->value,
+        'notes' => 'Frame patah menunggu pengganti',
+    ]);
+});
+
 test('movement state guards reject invalid transitions and block modifying rented units', function () {
     $staff = User::factory()->create(['role' => UserRole::OwnerManager]);
     $equipment = Equipment::factory()->create();
@@ -451,12 +511,44 @@ test('global inventory log supports filtering by search, equipment, direction, t
             ->where('canViewEquipment', true)
             ->where('filters.equipment_id', (string) $tent->id)
             ->has('equipmentOptions', 2)
-            ->where('stats.total_events', 2)
-            ->where('stats.maintenance_units', 1)
+            ->missing('directionOptions')
+            ->where('stats.total', 1)
+            ->where('stats.in', 0)
+            ->where('stats.out', 1)
+            ->where('stats.status', 0)
+            ->where('stats.audit', 0)
             ->has('logs.data', 1)
             ->where('logs.data.0.unit_code', 'TENT-FLT-01')
             ->where('logs.data.0.type', UnitEventType::MaintenanceOut->value)
             ->where('logs.data.0.staff_name', 'Budi Gudang')
+        );
+
+    // Unfiltered request returns global direction counts across all equipment and periods
+    $this->actingAs($admin)
+        ->get(route('inventory-logs.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('inventory-logs/index')
+            ->where('stats.total', 2)
+            ->where('stats.in', 1)
+            ->where('stats.out', 1)
+            ->where('stats.status', 0)
+            ->where('stats.audit', 0)
+        );
+
+    // Mismatched direction and type clears the incompatible type filter
+    $this->actingAs($admin)
+        ->get(route('inventory-logs.index', [
+            'direction' => UnitEventDirection::In->value,
+            'type' => UnitEventType::MaintenanceOut->value,
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('inventory-logs/index')
+            ->where('filters.direction', UnitEventDirection::In->value)
+            ->where('filters.type', '')
+            ->has('logs.data', 1)
+            ->where('logs.data.0.unit_code', 'STV-FLT-01')
         );
 
     $this->actingAs($admin)
@@ -467,6 +559,9 @@ test('global inventory log supports filtering by search, equipment, direction, t
         ->assertInertia(fn (Assert $page) => $page
             ->component('inventory-logs/index')
             ->where('filters.equipment_id', (string) $stove->id)
+            ->where('stats.total', 1)
+            ->where('stats.in', 1)
+            ->where('stats.out', 0)
             ->has('logs.data', 1)
             ->where('logs.data.0.unit_code', 'STV-FLT-01')
             ->where('logs.data.0.type', UnitEventType::StockIn->value)
@@ -484,5 +579,40 @@ test('global inventory log supports filtering by search, equipment, direction, t
             ->missing('eventFilters')
             ->missing('eventUnitOptions')
             ->missing('eventTypeOptions')
+        );
+
+    // Invalid equipment_id and period normalize cleanly to empty filters
+    $this->actingAs($admin)
+        ->get(route('inventory-logs.index', [
+            'equipment_id' => 999999,
+            'period' => 'invalid_period',
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('inventory-logs/index')
+            ->where('filters.equipment_id', '')
+            ->where('filters.period', '')
+            ->where('stats.total', 2)
+        );
+
+    // Soft-deleted equipment remains selectable by equipment_id with archived label and accurate stats
+    $stove->delete();
+
+    $this->actingAs($admin)
+        ->get(route('inventory-logs.index', [
+            'equipment_id' => $stove->id,
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('inventory-logs/index')
+            ->where('filters.equipment_id', (string) $stove->id)
+            ->has('equipmentOptions', 2)
+            ->where('equipmentOptions.1.value', (string) $stove->id)
+            ->where('equipmentOptions.1.label', 'Kompor Windproof (Diarsipkan)')
+            ->where('stats.total', 1)
+            ->where('stats.in', 1)
+            ->has('logs.data', 1)
+            ->where('logs.data.0.equipment_archived', true)
+            ->where('logs.data.0.unit_code', 'STV-FLT-01')
         );
 });

@@ -78,7 +78,6 @@ export type GlobalEquipmentUnitItem = EquipmentUnitItem & {
     equipment_slug: string;
     equipment_name: string;
     category_name: string | null;
-    category_icon: string | null;
 };
 
 export type EquipmentPhotoItem = {
@@ -88,9 +87,11 @@ export type EquipmentPhotoItem = {
     is_primary: boolean;
 };
 
-export type EquipmentUnitEventItem = {
+export type InventoryLogItem = {
     id: number;
-    equipment_unit_id: number;
+    equipment_slug: string;
+    equipment_name: string;
+    equipment_archived: boolean;
     unit_code: string;
     unit_archived: boolean;
     type: UnitEventType;
@@ -102,11 +103,4 @@ export type EquipmentUnitEventItem = {
     notes: string | null;
     staff_name: string;
     created_at: string;
-};
-
-export type InventoryLogItem = EquipmentUnitEventItem & {
-    equipment_id: number;
-    equipment_slug: string;
-    equipment_name: string;
-    equipment_archived: boolean;
 };

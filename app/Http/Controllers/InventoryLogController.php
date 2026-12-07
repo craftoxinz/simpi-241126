@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EquipmentUnitStatus;
 use App\Enums\UnitEventDirection;
 use App\Enums\UnitEventType;
 use App\Models\Equipment;
-use App\Models\EquipmentUnit;
 use App\Models\UnitEvent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,7 +16,7 @@ use Inertia\Response;
 class InventoryLogController extends Controller
 {
     /**
-     * Display the global chronological inventory movement log with filters and monthly stats.
+     * Display the global chronological inventory movement log with filters and direction tab counts.
      */
     public function index(Request $request): Response
     {
@@ -35,7 +33,11 @@ class InventoryLogController extends Controller
             $direction = '';
         }
 
-        if (! in_array($type, array_column(UnitEventType::cases(), 'value'), true)) {
+        $resolvedType = UnitEventType::tryFrom($type);
+
+        if ($resolvedType === null) {
+            $type = '';
+        } elseif ($direction !== '' && $resolvedType->direction()->value !== $direction) {
             $type = '';
         }
 
@@ -47,32 +49,15 @@ class InventoryLogController extends Controller
             $perPage = 10;
         }
 
-        $equipmentRecords = Equipment::query()
-            ->select(['id', 'name'])
-            ->orderBy('name')
-            ->get();
+        $selectedEquipment = null;
 
-        $equipmentOptions = $equipmentRecords
-            ->map(fn (Equipment $equipment): array => [
-                'value' => (string) $equipment->id,
-                'label' => $equipment->name,
-            ])
-            ->all();
-
-        if ($equipmentId > 0 && ! $equipmentRecords->contains('id', $equipmentId)) {
-            $archivedEquipment = Equipment::query()
+        if ($equipmentId > 0) {
+            $selectedEquipment = Equipment::query()
                 ->withTrashed()
                 ->select(['id', 'name', 'deleted_at'])
                 ->find($equipmentId);
 
-            if ($archivedEquipment !== null) {
-                $equipmentOptions[] = [
-                    'value' => (string) $archivedEquipment->id,
-                    'label' => $archivedEquipment->deleted_at !== null
-                        ? "{$archivedEquipment->name} (Diarsipkan)"
-                        : $archivedEquipment->name,
-                ];
-            } else {
+            if ($selectedEquipment === null) {
                 $equipmentId = 0;
             }
         }
@@ -85,103 +70,83 @@ class InventoryLogController extends Controller
             default => null,
         };
 
-        $logs = UnitEvent::query()
-            ->select([
-                'id',
-                'equipment_unit_id',
-                'type',
-                'direction',
-                'unit_condition',
-                'notes',
-                'staff_id',
-                'created_at',
-            ])
-            ->with([
-                'equipmentUnit:id,equipment_id,unit_code,deleted_at',
-                'equipmentUnit.equipment' => fn (BelongsTo $query): BelongsTo => $query
-                    ->withTrashed()
-                    ->select(['id', 'name', 'slug', 'deleted_at']),
-                'staff:id,name',
-            ])
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $query->where(function (Builder $nested) use ($search): void {
-                    $nested
-                        ->where('notes', 'like', "%{$search}%")
-                        ->orWhereHas('equipmentUnit', function (Builder $unitQuery) use ($search): void {
-                            $unitQuery
-                                ->withTrashed()
-                                ->where('unit_code', 'like', "%{$search}%")
-                                ->orWhereHas('equipment', function (Builder $equipmentQuery) use ($search): void {
-                                    $equipmentQuery
-                                        ->withTrashed()
-                                        ->where('name', 'like', "%{$search}%");
-                                });
-                        })
-                        ->orWhereHas('staff', function (Builder $staffQuery) use ($search): void {
-                            $staffQuery->where('name', 'like', "%{$search}%");
-                        });
-                });
-            })
-            ->when($equipmentId > 0, function (Builder $query) use ($equipmentId): void {
-                $query->whereHas('equipmentUnit', function (Builder $unitQuery) use ($equipmentId): void {
-                    $unitQuery
-                        ->withTrashed()
-                        ->where('equipment_id', $equipmentId);
-                });
-            })
-            ->when($direction !== '', fn (Builder $query): Builder => $query->where('direction', $direction))
-            ->when($type !== '', fn (Builder $query): Builder => $query->where('type', $type))
-            ->when($periodStart !== null, fn (Builder $query): Builder => $query->where('created_at', '>=', $periodStart))
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->paginate($perPage)
-            ->withQueryString()
-            ->through(function (UnitEvent $event): array {
-                $unit = $event->equipmentUnit;
-                /** @var Equipment $equipment */
-                $equipment = $unit->equipment;
-
-                return [
-                    'id' => $event->id,
-                    'equipment_id' => $equipment->id,
-                    'equipment_slug' => $equipment->slug,
-                    'equipment_name' => $equipment->name,
-                    'equipment_archived' => $equipment->deleted_at !== null,
-                    'equipment_unit_id' => $unit->id,
-                    'unit_code' => $unit->unit_code,
-                    'unit_archived' => $unit->deleted_at !== null,
-                    'type' => $event->type->value,
-                    'type_label' => $event->type->label(),
-                    'direction' => $event->direction->value,
-                    'direction_label' => $event->direction->label(),
-                    'unit_condition' => $event->unit_condition?->value,
-                    'unit_condition_label' => $event->unit_condition?->label(),
-                    'notes' => $event->notes,
-                    'staff_name' => $event->staff->name,
-                    'created_at' => $event->created_at->toISOString(),
-                ];
-            });
-
-        $monthStart = now()->startOfMonth();
-
-        /** @var object{total: int|string, month_total: int|string|null, month_in: int|string|null, month_out: int|string|null}|null $eventStats */
-        $eventStats = UnitEvent::query()
-            ->toBase()
-            ->selectRaw('COUNT(*) as total')
-            ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as month_total', [$monthStart])
-            ->selectRaw('SUM(CASE WHEN created_at >= ? AND direction = ? THEN 1 ELSE 0 END) as month_in', [$monthStart, UnitEventDirection::In->value])
-            ->selectRaw('SUM(CASE WHEN created_at >= ? AND direction = ? THEN 1 ELSE 0 END) as month_out', [$monthStart, UnitEventDirection::Out->value])
-            ->first();
-
-        $maintenanceUnitsCount = EquipmentUnit::query()
-            ->whereHas('equipment')
-            ->where('status', EquipmentUnitStatus::Maintenance)
-            ->count();
-
         $canViewEquipment = $request->user()?->can('viewAny', Equipment::class) ?? false;
 
         return Inertia::render('inventory-logs/index', [
-            'logs' => $logs,
+            'logs' => fn () => UnitEvent::query()
+                ->select([
+                    'id',
+                    'equipment_unit_id',
+                    'type',
+                    'direction',
+                    'unit_condition',
+                    'notes',
+                    'staff_id',
+                    'created_at',
+                ])
+                ->with([
+                    'equipmentUnit:id,equipment_id,unit_code,deleted_at',
+                    'equipmentUnit.equipment' => fn (BelongsTo $query): BelongsTo => $query
+                        ->withTrashed()
+                        ->select(['id', 'name', 'slug', 'deleted_at']),
+                    'staff:id,name',
+                ])
+                ->when($search !== '', function (Builder $query) use ($search): void {
+                    $query->where(function (Builder $nested) use ($search): void {
+                        $nested
+                            ->where('notes', 'like', "%{$search}%")
+                            ->orWhereHas('equipmentUnit', function (Builder $unitQuery) use ($search): void {
+                                $unitQuery
+                                    ->withTrashed()
+                                    ->where('unit_code', 'like', "%{$search}%")
+                                    ->orWhereHas('equipment', function (Builder $equipmentQuery) use ($search): void {
+                                        $equipmentQuery
+                                            ->withTrashed()
+                                            ->where('name', 'like', "%{$search}%");
+                                    });
+                            })
+                            ->orWhereHas('staff', function (Builder $staffQuery) use ($search): void {
+                                $staffQuery->where('name', 'like', "%{$search}%");
+                            });
+                    });
+                })
+                ->when($equipmentId > 0, function (Builder $query) use ($equipmentId): void {
+                    $query->whereHas('equipmentUnit', function (Builder $unitQuery) use ($equipmentId): void {
+                        $unitQuery
+                            ->withTrashed()
+                            ->where('equipment_id', $equipmentId);
+                    });
+                })
+                ->when($direction !== '', fn (Builder $query): Builder => $query->where('direction', $direction))
+                ->when($type !== '', fn (Builder $query): Builder => $query->where('type', $type))
+                ->when($periodStart !== null, fn (Builder $query): Builder => $query->where('created_at', '>=', $periodStart))
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->paginate($perPage)
+                ->withQueryString()
+                ->through(function (UnitEvent $event): array {
+                    $unit = $event->equipmentUnit;
+                    /** @var Equipment $equipment */
+                    $equipment = $unit->equipment;
+
+                    return [
+                        'id' => $event->id,
+                        'equipment_slug' => $equipment->slug,
+                        'equipment_name' => $equipment->name,
+                        'equipment_archived' => $equipment->deleted_at !== null,
+                        'unit_code' => $unit->unit_code,
+                        'unit_archived' => $unit->deleted_at !== null,
+                        'type' => $event->type->value,
+                        'type_label' => $event->type->label(),
+                        'direction' => $event->direction->value,
+                        'direction_label' => $event->direction->label(),
+                        'unit_condition' => $event->unit_condition?->value,
+                        'unit_condition_label' => $event->unit_condition?->label(),
+                        'notes' => $event->notes,
+                        'staff_name' => $event->staff->name,
+                        'created_at' => $event->created_at->toISOString(),
+                    ];
+                }),
             'filters' => [
                 'search' => $search,
                 'equipment_id' => $equipmentId > 0 ? (string) $equipmentId : '',
@@ -189,15 +154,53 @@ class InventoryLogController extends Controller
                 'type' => $type,
                 'period' => $period,
             ],
-            'stats' => [
-                'total_events' => (int) ($eventStats->total ?? 0),
-                'month_events' => (int) ($eventStats->month_total ?? 0),
-                'month_in' => (int) ($eventStats->month_in ?? 0),
-                'month_out' => (int) ($eventStats->month_out ?? 0),
-                'maintenance_units' => $maintenanceUnitsCount,
-            ],
-            'equipmentOptions' => $equipmentOptions,
-            'directionOptions' => UnitEventDirection::options(),
+            'stats' => function () use ($equipmentId, $periodStart): array {
+                /** @var object{total: int|string, in_count: int|string|null, out_count: int|string|null, status_count: int|string|null, audit_count: int|string|null}|null $counts */
+                $counts = UnitEvent::query()
+                    ->when($equipmentId > 0, function (Builder $query) use ($equipmentId): void {
+                        $query->whereHas('equipmentUnit', function (Builder $unitQuery) use ($equipmentId): void {
+                            $unitQuery
+                                ->withTrashed()
+                                ->where('equipment_id', $equipmentId);
+                        });
+                    })
+                    ->when($periodStart !== null, fn (Builder $query): Builder => $query->where('created_at', '>=', $periodStart))
+                    ->toBase()
+                    ->selectRaw('COUNT(*) as total')
+                    ->selectRaw('SUM(CASE WHEN direction = ? THEN 1 ELSE 0 END) as in_count', [UnitEventDirection::In->value])
+                    ->selectRaw('SUM(CASE WHEN direction = ? THEN 1 ELSE 0 END) as out_count', [UnitEventDirection::Out->value])
+                    ->selectRaw('SUM(CASE WHEN direction = ? THEN 1 ELSE 0 END) as status_count', [UnitEventDirection::Status->value])
+                    ->selectRaw('SUM(CASE WHEN direction = ? THEN 1 ELSE 0 END) as audit_count', [UnitEventDirection::Audit->value])
+                    ->first();
+
+                return [
+                    'total' => (int) ($counts->total ?? 0),
+                    'in' => (int) ($counts->in_count ?? 0),
+                    'out' => (int) ($counts->out_count ?? 0),
+                    'status' => (int) ($counts->status_count ?? 0),
+                    'audit' => (int) ($counts->audit_count ?? 0),
+                ];
+            },
+            'equipmentOptions' => function () use ($selectedEquipment): array {
+                $options = Equipment::query()
+                    ->select(['id', 'name'])
+                    ->orderBy('name')
+                    ->get()
+                    ->map(fn (Equipment $equipment): array => [
+                        'value' => (string) $equipment->id,
+                        'label' => $equipment->name,
+                    ])
+                    ->all();
+
+                if ($selectedEquipment !== null && $selectedEquipment->deleted_at !== null) {
+                    $options[] = [
+                        'value' => (string) $selectedEquipment->id,
+                        'label' => "{$selectedEquipment->name} (Diarsipkan)",
+                    ];
+                }
+
+                return $options;
+            },
             'typeOptions' => UnitEventType::options(),
             'canViewEquipment' => $canViewEquipment,
         ]);
