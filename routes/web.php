@@ -9,6 +9,7 @@ use App\Http\Controllers\EquipmentUnitMovementController;
 use App\Http\Controllers\EquipmentUnitQrController;
 use App\Http\Controllers\InventoryLogController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\WarehouseDashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'landing')->name('home');
@@ -89,7 +90,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('staff.warehouse.')
         ->middleware('role:'.UserRole::WarehouseStaff->value)
         ->group(function () {
-            Route::inertia('dasbor', 'staff/dashboard/warehouse')->name('dashboard');
+            Route::get('dasbor', WarehouseDashboardController::class)->name('dashboard');
         });
 
     Route::prefix('kasir')
