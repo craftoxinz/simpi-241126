@@ -103,19 +103,19 @@ Mendukung: FR-01.4, FR-06.6.
 
 Jenis atau model alat yang tampil di katalog dan dikelola pada halaman **Daftar Alat**, misalnya "Tenda Dome 4 Orang". Unit fisiknya ada di `equipment_units`.
 
-| Kolom                      | Tipe                 | Null | Keterangan                                                                                                        |
-| -------------------------- | -------------------- | :--: | ----------------------------------------------------------------------------------------------------------------- |
-| `id`                       | bigint unsigned, PK  |      |                                                                                                                   |
-| `category_id`              | FK → `categories.id` |      | Wajib terisi (`NOT NULL`, tanpa cascade). Dipindahkan ke kategori pengganti sebelum kategori asal dihapus (BR-18) |
-| `name`                     | string(255), indeks  |      | Dipakai untuk pencarian (FR-01.3) (panjang dibatasi di validasi)                                                  |
-| `slug`                     | string(255), unik    |      | Panjang karakter dibatasi di validasi request                                                                     |
-| `description`              | text                 |  ✓   |                                                                                                                   |
-| `specifications`           | text                 |  ✓   |                                                                                                                   |
-| `capacity`                 | string(50)           |  ✓   | Contoh: "4 orang"                                                                                                 |
-| `price_per_day`            | decimal(12,2)        |      | Harga sewa per hari                                                                                               |
-| `is_active`                | boolean              |      | Default `true`. `false` menyembunyikan alat dari katalog                                                          |
-| `created_at`, `updated_at` | timestamp            |  ✓   |                                                                                                                   |
-| `deleted_at`               | timestamp            |  ✓   | Soft delete, karena alat bisa sudah ada di booking lama (FR-06.1)                                                 |
+| Kolom                      | Tipe                 | Null | Keterangan                                                                                                                                                                    |
+| -------------------------- | -------------------- | :--: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | bigint unsigned, PK  |      |                                                                                                                                                                               |
+| `category_id`              | FK → `categories.id` |      | Wajib terisi (`NOT NULL`, tanpa cascade). Dipindahkan ke kategori pengganti sebelum kategori asal dihapus (BR-18)                                                             |
+| `name`                     | string(255), indeks  |      | Dipakai untuk pencarian (FR-01.3) (panjang dibatasi di validasi)                                                                                                              |
+| `slug`                     | string(255), unik    |      | Panjang karakter dibatasi di validasi request                                                                                                                                 |
+| `description`              | text                 |  ✓   |                                                                                                                                                                               |
+| `specifications`           | text                 |  ✓   |                                                                                                                                                                               |
+| `capacity`                 | string(50)           |  ✓   | Contoh: "4 orang"                                                                                                                                                             |
+| `price_per_day`            | decimal(12,2)        |      | Harga sewa per hari                                                                                                                                                           |
+| `is_active`                | boolean              |      | Default `true`. `false` menyembunyikan alat dari katalog                                                                                                                      |
+| `created_at`, `updated_at` | timestamp            |  ✓   |                                                                                                                                                                               |
+| `deleted_at`               | timestamp            |  ✓   | Soft delete, karena alat bisa sudah ada di booking lama atau log inventaris. Diblokir selama masih memiliki unit aktif berstatus `rented` atau `maintenance` (FR-06.1, BR-20) |
 
 Mendukung: FR-01, FR-06.1, FR-06.6.
 
@@ -126,6 +126,8 @@ Mendukung: FR-01, FR-06.1, FR-06.6.
 | `id`                       | bigint unsigned, PK          |      |                                |
 | `equipment_id`             | FK → `equipment.id`, cascade |      |                                |
 | `path`                     | string(255)                  |      | Lokasi berkas di storage       |
+| `original_name`            | string(255)                  |  ✓   | Nama berkas asli saat diunggah |
+| `file_size`                | int unsigned                 |  ✓   | Ukuran berkas dalam byte       |
 | `sort_order`               | smallint unsigned            |      | Default 0                      |
 | `is_primary`               | boolean                      |      | Foto utama untuk kartu katalog |
 | `created_at`, `updated_at` | timestamp                    |  ✓   |                                |
@@ -329,19 +331,22 @@ Mendukung: FR-14, FR-15.5.
 
 ### 4.1 Indeks tambahan
 
-| Tabel               | Indeks                               | Alasan                                                                                                          |
-| ------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `bookings`          | (`status`, `start_date`, `end_date`) | Cek ketersediaan dan filter pesanan                                                                             |
-| `bookings`          | (`status`, `expires_at`)             | Job kedaluwarsa                                                                                                 |
-| `bookings`          | (`user_id`, `created_at`)            | Riwayat penyewa                                                                                                 |
-| `booking_items`     | `equipment_id`                       | Cek ketersediaan dan alat terlaris                                                                              |
-| `unit_events`       | (`equipment_unit_id`, `created_at`)  | Riwayat per unit                                                                                                |
-| `unit_events`       | (`direction`, `created_at`)          | Filter kelompok aktivitas (`masuk`/`keluar`/`status`/`audit`) dan ringkasan bulanan pada halaman Log Inventaris |
-| `unit_events`       | (`type`, `created_at`)               | Filter jenis aktivitas mutasi dan riwayat sewa                                                                  |
-| `unit_events`       | `created_at`                         | Urutan log terbaru secara global dan filter rentang waktu                                                       |
-| `unit_events`       | (`booking_item_id`, `type`)          | Menghitung sisa unit yang belum diserahkan (ditambahkan bersama modul booking)                                  |
-| `financial_records` | (`type`, `transaction_date`)         | Laporan bulanan                                                                                                 |
-| `reviews`           | (`equipment_id`, `is_hidden`)        | Rating rata-rata                                                                                                |
+| Tabel               | Indeks                                             | Alasan                                                                                                          |
+| ------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `equipment`         | (`deleted_at`, `is_active`, `name`)                | Daftar alat aktif, pencarian/pengurutan katalog, dan ringkasan kesiapan katalog di dasbor gudang                |
+| `equipment_units`   | (`equipment_id`, `deleted_at`, `status`)           | Agregasi stok per alat, perhitungan `can_delete` (BR-20), dan daftar unit pada halaman detail alat              |
+| `equipment_photos`  | (`equipment_id`, `is_primary`, `sort_order`, `id`) | Pengambilan foto utama (`primary_photo`) dan pengurutan galeri foto alat                                        |
+| `bookings`          | (`status`, `start_date`, `end_date`)               | Cek ketersediaan dan filter pesanan                                                                             |
+| `bookings`          | (`status`, `expires_at`)                           | Job kedaluwarsa                                                                                                 |
+| `bookings`          | (`user_id`, `created_at`)                          | Riwayat penyewa                                                                                                 |
+| `booking_items`     | `equipment_id`                                     | Cek ketersediaan dan alat terlaris                                                                              |
+| `unit_events`       | (`equipment_unit_id`, `created_at`)                | Riwayat per unit                                                                                                |
+| `unit_events`       | (`direction`, `created_at`)                        | Filter kelompok aktivitas (`masuk`/`keluar`/`status`/`audit`) dan ringkasan bulanan pada halaman Log Inventaris |
+| `unit_events`       | (`type`, `created_at`)                             | Filter jenis aktivitas mutasi dan riwayat sewa                                                                  |
+| `unit_events`       | `created_at`                                       | Urutan log terbaru secara global dan filter rentang waktu                                                       |
+| `unit_events`       | (`booking_item_id`, `type`)                        | Menghitung sisa unit yang belum diserahkan (ditambahkan bersama modul booking)                                  |
+| `financial_records` | (`type`, `transaction_date`)                       | Laporan bulanan                                                                                                 |
+| `reviews`           | (`equipment_id`, `is_hidden`)                      | Rating rata-rata                                                                                                |
 
 ### 4.2 Ketersediaan dan pencegahan dobel booking
 
@@ -415,7 +420,7 @@ Keputusan perancangan yang perlu diketahui saat membaca atau mengubah skema ini.
 3. **`booking_items` tanpa `unit_id`.** Satu item bisa berjumlah lebih dari satu, jadi satu kolom `unit_id` tidak cukup. Unit yang dipakai dilacak lewat `unit_events` (yang diberi kolom `booking_item_id`).
 4. **`cancellation_requests` ditambahkan** untuk FR-02.8, supaya alasan, status sebelumnya, dan keputusan tersimpan.
 5. **`booking_charges` ditambahkan** supaya denda dan ganti rugi yang belum dibayar tetap tercatat (P15) dan invoice akhir bisa dirinci (FR-03.4).
-6. **Status nonaktif disatukan di `equipment_units.status` (`inactive`), tanpa kolom `is_active` terpisah.** Karena keempat status siklus hidup unit (`available`, `rented`, `maintenance`, `inactive`) bersifat saling eksklusif, penyatuan ini mencegah kombinasi status yang bertentangan (mis. `rented` sekaligus nonaktif) dan menyederhanakan perhitungan stok. Unit berstatus `rented` dan `maintenance` tidak dapat diarsipkan (`deleted_at`) sebelum proses sewa atau perawatannya diselesaikan (BR-20).
+6. **Status nonaktif disatukan di `equipment_units.status` (`inactive`), tanpa kolom `is_active` terpisah.** Karena keempat status siklus hidup unit (`available`, `rented`, `maintenance`, `inactive`) bersifat saling eksklusif, penyatuan ini mencegah kombinasi status yang bertentangan (mis. `rented` sekaligus nonaktif) dan menyederhanakan perhitungan stok. Baik unit satuan maupun jenis/model alat (`equipment`) tidak dapat diarsipkan (`deleted_at`) selama masih memiliki unit aktif berstatus `rented` atau `maintenance` sebelum proses sewa atau perawatannya diselesaikan (BR-20).
 7. **`bookings.expires_at` ditambahkan** agar job kedaluwarsa cukup membandingkan satu kolom berindeks.
 8. **Tidak ada tabel `payments` terpisah.** Pembayaran DP, pelunasan, dan denda terwakili oleh `down_payments`, `bookings.payment_status`, `booking_charges`, dan `financial_records`.
 9. **Nilai `unit_condition` (`good`, `minor_damage`, `major_damage`) adalah asumsi.** Daftar nilai kondisi belum ditetapkan di PRD.
