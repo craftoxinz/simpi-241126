@@ -1,10 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
-    AlertTriangle,
     Boxes,
     CheckCircle2,
     CircleOff,
-    Clock,
     EllipsisVertical,
     Eye,
     History,
@@ -35,7 +33,6 @@ import type {
     SelectOption,
 } from '@/components/equipment/types';
 import { UnitMovementDialog } from '@/components/equipment/unit-movement-dialog';
-import { StatCard, StatCardGrid } from '@/components/stat-card';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -82,6 +79,8 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { toast } from '@/components/ui/toast';
 import { useDebouncedCallback } from '@/hooks/use-debounced-callback';
 import { formatRupiah } from '@/lib/format';
 import { index as equipmentUnitsIndex } from '@/routes/equipment-units';
@@ -95,11 +94,10 @@ type Filters = {
 
 type GlobalUnitStats = {
     total: number;
-    active: number;
     available: number;
     rented: number;
     maintenance: number;
-    damaged: number;
+    inactive: number;
 };
 
 type Props = {
@@ -112,14 +110,6 @@ type Props = {
     canManagePurchasePrice: boolean;
 };
 
-function calculatePercentage(part: number, total: number): number {
-    if (total === 0) {
-        return 0;
-    }
-
-    return Math.round((part / total) * 100);
-}
-
 export default function EquipmentUnitsIndex({
     units,
     equipmentOptions,
@@ -129,13 +119,32 @@ export default function EquipmentUnitsIndex({
     conditionOptions,
     canManagePurchasePrice,
 }: Props) {
+    const normalizedEquipmentFilter = filters.equipment_id || 'all';
+    const normalizedStatusFilter = filters.status || 'all';
+    const normalizedConditionFilter = filters.condition || 'all';
+
     const [search, setSearch] = useState(filters.search);
-    const [equipmentFilter, setEquipmentFilter] = useState(
-        filters.equipment_id || 'all',
+    const [previousFiltersSearch, setPreviousFiltersSearch] = useState(
+        filters.search,
     );
-    const [statusFilter, setStatusFilter] = useState(filters.status || 'all');
+    const [lastRequestedSearch, setLastRequestedSearch] = useState<
+        string | null
+    >(null);
+    const [equipmentFilter, setEquipmentFilter] = useState(
+        normalizedEquipmentFilter,
+    );
+    const [previousEquipmentFilter, setPreviousEquipmentFilter] = useState(
+        normalizedEquipmentFilter,
+    );
+    const [statusFilter, setStatusFilter] = useState(normalizedStatusFilter);
+    const [previousStatusFilter, setPreviousStatusFilter] = useState(
+        normalizedStatusFilter,
+    );
     const [conditionFilter, setConditionFilter] = useState(
-        filters.condition || 'all',
+        normalizedConditionFilter,
+    );
+    const [previousConditionFilter, setPreviousConditionFilter] = useState(
+        normalizedConditionFilter,
     );
 
     const [unitSheetOpen, setUnitSheetOpen] = useState(false);
@@ -147,7 +156,46 @@ export default function EquipmentUnitsIndex({
     } | null>(null);
     const [deleteTarget, setDeleteTarget] =
         useState<GlobalEquipmentUnitItem | null>(null);
+    const [lastDeleteTarget, setLastDeleteTarget] =
+        useState<GlobalEquipmentUnitItem | null>(null);
     const [deleting, setDeleting] = useState(false);
+
+    if (previousFiltersSearch !== filters.search) {
+        setPreviousFiltersSearch(filters.search);
+
+        if (filters.search === lastRequestedSearch) {
+            setLastRequestedSearch(null);
+        } else {
+            setLastRequestedSearch(null);
+            setSearch(filters.search);
+        }
+    }
+
+    if (previousEquipmentFilter !== normalizedEquipmentFilter) {
+        setPreviousEquipmentFilter(normalizedEquipmentFilter);
+        setEquipmentFilter(normalizedEquipmentFilter);
+    }
+
+    if (previousStatusFilter !== normalizedStatusFilter) {
+        setPreviousStatusFilter(normalizedStatusFilter);
+        setStatusFilter(normalizedStatusFilter);
+    }
+
+    if (previousConditionFilter !== normalizedConditionFilter) {
+        setPreviousConditionFilter(normalizedConditionFilter);
+        setConditionFilter(normalizedConditionFilter);
+    }
+
+    if (deleteTarget !== null && deleteTarget !== lastDeleteTarget) {
+        setLastDeleteTarget(deleteTarget);
+    }
+
+    const displayDeleteTarget = deleteTarget ?? lastDeleteTarget;
+    const hasAppliedFilters =
+        filters.search !== '' ||
+        filters.equipment_id !== '' ||
+        filters.status !== '' ||
+        filters.condition !== '';
 
     const applyFilters = (next: {
         search: string;
@@ -155,12 +203,14 @@ export default function EquipmentUnitsIndex({
         status: string;
         condition: string;
         perPage?: number;
+        includeStats?: boolean;
     }) => {
+        const trimmedSearch = next.search.trim();
         const query: Record<string, string | number> = {};
         const perPage = next.perPage ?? units.per_page;
 
-        if (next.search.trim() !== '') {
-            query.search = next.search.trim();
+        if (trimmedSearch !== '') {
+            query.search = trimmedSearch;
         }
 
         if (next.equipmentId !== 'all') {
@@ -179,10 +229,17 @@ export default function EquipmentUnitsIndex({
             query.per_page = perPage;
         }
 
+        if (trimmedSearch !== filters.search) {
+            setLastRequestedSearch(trimmedSearch);
+        }
+
         router.get(
             EquipmentUnitController.index.url({ query }),
             {},
             {
+                only: next.includeStats
+                    ? ['units', 'filters', 'stats']
+                    : ['units', 'filters'],
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
@@ -225,18 +282,29 @@ export default function EquipmentUnitsIndex({
     const handleEquipmentChange = (value: string | null) => {
         debouncedSearch.cancel();
         const nextEquipment = value ?? 'all';
+
+        if (nextEquipment === equipmentFilter) {
+            return;
+        }
+
         setEquipmentFilter(nextEquipment);
         applyFilters({
             search,
             equipmentId: nextEquipment,
             status: statusFilter,
             condition: conditionFilter,
+            includeStats: true,
         });
     };
 
-    const handleStatusChange = (value: string | null) => {
+    const handleStatusChange = (value: string) => {
         debouncedSearch.cancel();
-        const nextStatus = value ?? 'all';
+        const nextStatus = value || 'all';
+
+        if (nextStatus === statusFilter) {
+            return;
+        }
+
         setStatusFilter(nextStatus);
         applyFilters({
             search,
@@ -249,6 +317,11 @@ export default function EquipmentUnitsIndex({
     const handleConditionChange = (value: string | null) => {
         debouncedSearch.cancel();
         const nextCondition = value ?? 'all';
+
+        if (nextCondition === conditionFilter) {
+            return;
+        }
+
         setConditionFilter(nextCondition);
         applyFilters({
             search,
@@ -265,12 +338,15 @@ export default function EquipmentUnitsIndex({
         setStatusFilter('all');
         setConditionFilter('all');
 
-        applyFilters({
-            search: '',
-            equipmentId: 'all',
-            status: 'all',
-            condition: 'all',
-        });
+        if (hasAppliedFilters) {
+            applyFilters({
+                search: '',
+                equipmentId: 'all',
+                status: 'all',
+                condition: 'all',
+                includeStats: filters.equipment_id !== '',
+            });
+        }
     };
 
     const handlePageChange = (url: string | null) => {
@@ -278,10 +354,17 @@ export default function EquipmentUnitsIndex({
             return;
         }
 
+        debouncedSearch.cancel();
+
+        if (search !== filters.search) {
+            setSearch(filters.search);
+        }
+
         router.get(
             url,
             {},
             {
+                only: ['units', 'filters'],
                 preserveState: true,
                 preserveScroll: true,
             },
@@ -310,7 +393,7 @@ export default function EquipmentUnitsIndex({
     };
 
     const handleConfirmDelete = () => {
-        if (!deleteTarget) {
+        if (!deleteTarget || deleting) {
             return;
         }
 
@@ -321,10 +404,26 @@ export default function EquipmentUnitsIndex({
                 unit: deleteTarget.id,
             }),
             {
+                only: ['units', 'stats'],
                 preserveScroll: true,
+                onSuccess: () => {
+                    setDeleteTarget(null);
+                },
+                onError: (errors) => {
+                    const message = Object.values(errors)[0];
+
+                    if (message) {
+                        toast.add({
+                            type: 'error',
+                            title: message,
+                            priority: 'high',
+                        });
+                    }
+
+                    setDeleteTarget(null);
+                },
                 onFinish: () => {
                     setDeleting(false);
-                    setDeleteTarget(null);
                 },
             },
         );
@@ -335,15 +434,17 @@ export default function EquipmentUnitsIndex({
         ...equipmentOptions,
     ];
 
-    const statusFilterItems = [
-        { label: 'Semua Status', value: 'all' },
-        ...statusOptions,
-    ];
-
     const conditionFilterItems = [
         { label: 'Semua Kondisi', value: 'all' },
-        { label: 'Perlu Perhatian (Rusak)', value: 'damaged' },
         ...conditionOptions,
+    ];
+
+    const statusTabs = [
+        { value: 'all', label: 'Semua', count: stats.total },
+        { value: 'available', label: 'Tersedia', count: stats.available },
+        { value: 'rented', label: 'Disewa', count: stats.rented },
+        { value: 'maintenance', label: 'Perawatan', count: stats.maintenance },
+        { value: 'inactive', label: 'Nonaktif', count: stats.inactive },
     ];
 
     const hasActiveFilters =
@@ -351,12 +452,6 @@ export default function EquipmentUnitsIndex({
         equipmentFilter !== 'all' ||
         statusFilter !== 'all' ||
         conditionFilter !== 'all';
-
-    const inactiveUnits = stats.total - stats.active;
-    const availabilityPercent = calculatePercentage(
-        stats.available,
-        stats.active,
-    );
 
     return (
         <>
@@ -380,194 +475,108 @@ export default function EquipmentUnitsIndex({
                     </Button>
                 </div>
 
-                <StatCardGrid>
-                    <StatCard
-                        label="Unit Aktif"
-                        value={stats.active.toLocaleString('id-ID')}
-                        badge={{
-                            label: `${stats.total} total`,
-                            icon: Boxes,
-                        }}
-                        highlight={
-                            stats.total === 0
-                                ? 'Belum ada unit fisik'
-                                : inactiveUnits === 0
-                                  ? 'Semua unit berstatus aktif'
-                                  : `${inactiveUnits} unit nonaktif`
-                        }
-                        highlightIcon={Boxes}
-                        description="Stok fisik di luar status nonaktif"
-                    />
-
-                    <StatCard
-                        label="Tersedia"
-                        value={stats.available.toLocaleString('id-ID')}
-                        badge={{
-                            label: `${availabilityPercent}%`,
-                            icon: CheckCircle2,
-                        }}
-                        highlight={
-                            stats.rented > 0
-                                ? `${stats.rented} unit sedang disewa`
-                                : 'Tidak ada unit yang sedang disewa'
-                        }
-                        highlightIcon={stats.rented > 0 ? Clock : CheckCircle2}
-                        description="Unit aktif siap diserahkan ke penyewa"
-                    />
-
-                    <StatCard
-                        label="Dalam Perawatan"
-                        value={stats.maintenance.toLocaleString('id-ID')}
-                        badge={{
-                            label:
-                                stats.maintenance > 0
-                                    ? 'Sedang servis'
-                                    : 'Semua siap',
-                            icon: stats.maintenance > 0 ? Wrench : CheckCircle2,
-                        }}
-                        highlight={
-                            stats.maintenance > 0
-                                ? 'Otomatis keluar dari stok tersedia'
-                                : 'Tidak ada unit yang sedang diservis'
-                        }
-                        highlightIcon={
-                            stats.maintenance > 0 ? Wrench : CheckCircle2
-                        }
-                        description="Unit yang sedang dicuci atau diperbaiki"
-                    />
-
-                    <StatCard
-                        label="Perlu Perhatian"
-                        value={stats.damaged.toLocaleString('id-ID')}
-                        badge={{
-                            label:
-                                stats.damaged > 0 ? 'Perlu cek' : 'Semua baik',
-                            icon:
-                                stats.damaged > 0
-                                    ? AlertTriangle
-                                    : CheckCircle2,
-                        }}
-                        highlight={
-                            stats.damaged === 0
-                                ? 'Semua unit dalam kondisi baik'
-                                : `${stats.damaged} unit rusak ringan/berat`
-                        }
-                        highlightIcon={
-                            stats.damaged > 0 ? AlertTriangle : CheckCircle2
-                        }
-                        description="Berdasarkan catatan kondisi terakhir"
-                    />
-                </StatCardGrid>
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                    <div className="relative flex-1 sm:max-w-xs">
-                        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input
-                            value={search}
-                            onChange={(event) =>
-                                handleSearchChange(event.target.value)
-                            }
-                            placeholder="Cari kode unit, nama alat, catatan..."
-                            className="pr-9 pl-9"
-                            aria-label="Cari unit fisik"
-                        />
-                        {search !== '' && (
-                            <button
-                                type="button"
-                                onClick={handleClearSearch}
-                                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
-                                aria-label="Hapus pencarian"
-                            >
-                                <X className="size-4" />
-                            </button>
-                        )}
-                    </div>
-
-                    <Select
-                        items={equipmentFilterItems}
-                        value={equipmentFilter}
-                        onValueChange={handleEquipmentChange}
-                    >
-                        <SelectTrigger
-                            className="w-full sm:w-52"
-                            aria-label="Filter jenis alat"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                                {equipmentFilterItems.map((item) => (
-                                    <SelectItem
-                                        key={item.value}
-                                        value={item.value}
-                                    >
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-
-                    <Select
-                        items={statusFilterItems}
+                <div className="flex flex-col gap-4">
+                    <Tabs
                         value={statusFilter}
                         onValueChange={handleStatusChange}
                     >
-                        <SelectTrigger
-                            className="w-full sm:w-44"
-                            aria-label="Filter status unit"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                                {statusFilterItems.map((item) => (
-                                    <SelectItem
-                                        key={item.value}
-                                        value={item.value}
-                                    >
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
+                        <TabsList className="max-w-full **:data-[slot=badge]:h-5 **:data-[slot=badge]:min-w-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1.5 **:data-[slot=badge]:tabular-nums max-sm:h-auto max-sm:flex-wrap">
+                            {statusTabs.map((tab) => (
+                                <TabsTrigger key={tab.value} value={tab.value}>
+                                    {tab.label}
+                                    <Badge variant="secondary">
+                                        {tab.count.toLocaleString('id-ID')}
+                                    </Badge>
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </Tabs>
 
-                    <Select
-                        items={conditionFilterItems}
-                        value={conditionFilter}
-                        onValueChange={handleConditionChange}
-                    >
-                        <SelectTrigger
-                            className="w-full sm:w-52"
-                            aria-label="Filter kondisi unit"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                                {conditionFilterItems.map((item) => (
-                                    <SelectItem
-                                        key={item.value}
-                                        value={item.value}
-                                    >
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                        <div className="relative flex-1 sm:max-w-xs">
+                            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                                value={search}
+                                onChange={(event) =>
+                                    handleSearchChange(event.target.value)
+                                }
+                                placeholder="Cari kode unit, nama alat, catatan..."
+                                className="pr-9 pl-9"
+                                aria-label="Cari unit fisik"
+                            />
+                            {search !== '' && (
+                                <button
+                                    type="button"
+                                    onClick={handleClearSearch}
+                                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+                                    aria-label="Hapus pencarian"
+                                >
+                                    <X className="size-4" />
+                                </button>
+                            )}
+                        </div>
 
-                    {hasActiveFilters && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={handleResetFilters}
+                        <Select
+                            items={equipmentFilterItems}
+                            value={equipmentFilter}
+                            onValueChange={handleEquipmentChange}
                         >
-                            <RotateCcw data-icon="inline-start" />
-                            Reset
-                        </Button>
-                    )}
+                            <SelectTrigger
+                                className="w-full sm:w-52"
+                                aria-label="Filter jenis alat"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent alignItemWithTrigger={false}>
+                                <SelectGroup>
+                                    {equipmentFilterItems.map((item) => (
+                                        <SelectItem
+                                            key={item.value}
+                                            value={item.value}
+                                        >
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+
+                        <Select
+                            items={conditionFilterItems}
+                            value={conditionFilter}
+                            onValueChange={handleConditionChange}
+                        >
+                            <SelectTrigger
+                                className="w-full sm:w-44"
+                                aria-label="Filter kondisi unit"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent alignItemWithTrigger={false}>
+                                <SelectGroup>
+                                    {conditionFilterItems.map((item) => (
+                                        <SelectItem
+                                            key={item.value}
+                                            value={item.value}
+                                        >
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+
+                        {hasActiveFilters && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={handleResetFilters}
+                            >
+                                <RotateCcw data-icon="inline-start" />
+                                Reset
+                            </Button>
+                        )}
+                    </div>
                 </div>
 
                 <div className="overflow-hidden rounded-lg border">
@@ -689,8 +698,11 @@ export default function EquipmentUnitsIndex({
                                             </TableCell>
                                         )}
 
-                                        <TableCell className="max-w-xs px-4 py-3.5 text-muted-foreground">
-                                            <p className="truncate">
+                                        <TableCell className="max-w-md px-4 py-3.5 text-muted-foreground">
+                                            <p
+                                                className="truncate"
+                                                title={unit.notes ?? undefined}
+                                            >
                                                 {unit.notes ?? '—'}
                                             </p>
                                         </TableCell>
@@ -883,11 +895,15 @@ export default function EquipmentUnitsIndex({
                 open={unitSheetOpen}
                 onOpenChange={setUnitSheetOpen}
                 equipmentId={editingUnit?.equipment_id ?? null}
+                defaultEquipmentId={
+                    equipmentFilter !== 'all' ? Number(equipmentFilter) : null
+                }
                 equipmentOptions={equipmentOptions}
                 unit={editingUnit}
                 statusOptions={statusOptions}
                 conditionOptions={conditionOptions}
                 canManagePurchasePrice={canManagePurchasePrice}
+                reloadOnly={['units', 'stats']}
             />
 
             <UnitMovementDialog
@@ -901,6 +917,7 @@ export default function EquipmentUnitsIndex({
                 unit={movementTarget?.unit ?? null}
                 actionType={movementTarget?.actionType ?? null}
                 conditionOptions={conditionOptions}
+                reloadOnly={['units', 'stats']}
             />
 
             <AlertDialog
@@ -917,7 +934,7 @@ export default function EquipmentUnitsIndex({
                         <AlertDialogDescription>
                             Unit{' '}
                             <span className="font-mono font-medium text-foreground">
-                                {deleteTarget?.unit_code}
+                                {displayDeleteTarget?.unit_code}
                             </span>{' '}
                             akan diarsipkan dan dikeluarkan dari daftar aktif.
                             Riwayat mutasinya tetap tersimpan untuk kebutuhan

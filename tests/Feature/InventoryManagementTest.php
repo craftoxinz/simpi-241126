@@ -166,7 +166,7 @@ test('authorized roles can view equipment list with search, category filter, and
     'warehouse staff' => [UserRole::WarehouseStaff],
 ]);
 
-test('physical units list and equipment detail can be filtered by unit condition including damaged', function () {
+test('physical units list and equipment detail can be filtered only by valid unit condition values', function () {
     $staff = User::factory()->create(['role' => UserRole::WarehouseStaff]);
 
     $healthyEquipment = Equipment::factory()->create(['name' => 'Carrier Sehat']);
@@ -185,8 +185,8 @@ test('physical units list and equipment detail can be filtered by unit condition
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('equipment-units/index')
-            ->where('filters.condition', 'damaged')
-            ->has('units.data', 3)
+            ->where('filters.condition', '')
+            ->has('units.data', 5)
         );
 
     $this->actingAs($staff)
@@ -657,24 +657,30 @@ test('global physical units page supports search, filters, stats, and purchase p
             'search' => 'TENT-MNT',
             'equipment_id' => $tent->id,
             'status' => EquipmentUnitStatus::Maintenance->value,
-            'condition' => 'damaged',
+            'condition' => EquipmentUnitCondition::MinorDamage->value,
         ]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('equipment-units/index')
             ->where('canManagePurchasePrice', true)
             ->missing('filters.active')
-            ->where('stats.total', 3)
-            ->where('stats.active', 2)
-            ->where('stats.available', 1)
+            ->where('filters.equipment_id', (string) $tent->id)
+            ->where('stats.total', 1)
+            ->where('stats.available', 0)
+            ->where('stats.rented', 0)
             ->where('stats.maintenance', 1)
-            ->where('stats.damaged', 2)
+            ->where('stats.inactive', 0)
+            ->missing('stats.active')
+            ->missing('stats.damaged')
             ->has('units.data', 1)
             ->where('units.data.0.id', $maintenanceUnit->id)
             ->where('units.data.0.equipment_slug', $tent->slug)
             ->where('units.data.0.equipment_name', 'Tenda Dome 4 Orang')
             ->where('units.data.0.purchase_price', 1450000)
             ->missing('units.data.0.is_active')
+            ->missing('units.data.0.category_icon')
+            ->missing('units.data.0.created_at')
+            ->missing('units.data.0.updated_at')
         );
 
     $this->actingAs($owner)
@@ -684,10 +690,38 @@ test('global physical units page supports search, filters, stats, and purchase p
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('equipment-units/index')
+            ->where('stats.total', 3)
+            ->where('stats.available', 1)
+            ->where('stats.rented', 0)
+            ->where('stats.maintenance', 1)
+            ->where('stats.inactive', 1)
             ->has('units.data', 1)
             ->where('units.data.0.id', $inactiveUnit->id)
             ->where('units.data.0.status', EquipmentUnitStatus::Inactive->value)
             ->where('units.data.0.status_label', 'Nonaktif')
+            ->reloadOnly(['units', 'filters'], fn (Assert $reload) => $reload
+                ->has('units.data', 1)
+                ->where('filters.status', EquipmentUnitStatus::Inactive->value)
+                ->missing('stats')
+                ->missing('equipmentOptions')
+            )
+            ->reloadOnly(['units', 'stats'], fn (Assert $reload) => $reload
+                ->has('units.data', 1)
+                ->where('stats.inactive', 1)
+                ->missing('equipmentOptions')
+            )
+        );
+
+    $this->actingAs($owner)
+        ->get(route('equipment-units.index', [
+            'equipment_id' => $deletedEquipment->id,
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('equipment-units/index')
+            ->where('filters.equipment_id', '')
+            ->where('stats.total', 3)
+            ->has('units.data', 3)
         );
 
     $this->actingAs($warehouse)
@@ -834,12 +868,16 @@ test('updating equipment without is_active preserves hidden status and deleting 
 test('creating and updating physical units validate unit code format, uniqueness, enum values, and purchase price', function () {
     $owner = User::factory()->ownerManager()->create();
     $equipment = Equipment::factory()->create();
-    $existingUnit = EquipmentUnit::factory()->for($equipment)->create([
+    $existingUnit = EquipmentUnit::factory()->for($equipment)->withPurchasePrice(1250000)->create([
         'unit_code' => 'TENT-VAL-001',
     ]);
     $secondUnit = EquipmentUnit::factory()->for($equipment)->create([
         'unit_code' => 'TENT-VAL-002',
     ]);
+    $archivedUnit = EquipmentUnit::factory()->for($equipment)->create([
+        'unit_code' => 'TENT-VAL-OLD',
+    ]);
+    $archivedUnit->delete();
 
     $this->actingAs($owner)
         ->post(route('equipment.units.store', $equipment), [])
@@ -863,6 +901,14 @@ test('creating and updating physical units validate unit code format, uniqueness
         ->assertSessionHasErrors(['unit_code']);
 
     $this->actingAs($owner)
+        ->post(route('equipment.units.store', $equipment), [
+            'unit_code' => 'tent-val-old',
+            'status' => EquipmentUnitStatus::Available->value,
+            'unit_condition' => EquipmentUnitCondition::Good->value,
+        ])
+        ->assertSessionHasErrors(['unit_code']);
+
+    $this->actingAs($owner)
         ->put(route('equipment.units.update', [$equipment, $secondUnit]), [
             'unit_code' => $existingUnit->unit_code,
             'status' => 'invalid',
@@ -870,6 +916,32 @@ test('creating and updating physical units validate unit code format, uniqueness
             'purchase_price' => -100,
         ])
         ->assertSessionHasErrors(['unit_code', 'status', 'unit_condition', 'purchase_price']);
+
+    // Omitting purchase_price preserves the existing recorded value
+    $this->actingAs($owner)
+        ->put(route('equipment.units.update', [$equipment, $existingUnit]), [
+            'unit_code' => $existingUnit->unit_code,
+            'status' => EquipmentUnitStatus::Available->value,
+            'unit_condition' => EquipmentUnitCondition::Good->value,
+            'notes' => 'Catatan diperbarui tanpa mengubah harga beli',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect((float) $existingUnit->fresh()->purchase_price)->toBe(1250000.0);
+
+    // Explicitly sending empty purchase_price clears it to null
+    $this->actingAs($owner)
+        ->put(route('equipment.units.update', [$equipment, $existingUnit]), [
+            'unit_code' => $existingUnit->unit_code,
+            'status' => EquipmentUnitStatus::Available->value,
+            'unit_condition' => EquipmentUnitCondition::Good->value,
+            'purchase_price' => '',
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($existingUnit->fresh()->purchase_price)->toBeNull();
 });
 
 test('photo endpoints validate upload limits, reject partial or duplicate reorder lists, and enforce scoped deletion', function () {

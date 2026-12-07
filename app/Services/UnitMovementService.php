@@ -207,6 +207,10 @@ class UnitMovementService
 
         $updates['status'] = EquipmentUnitStatus::Available;
         $updates['unit_condition'] = $condition ?? EquipmentUnitCondition::Good;
+
+        if (! array_key_exists('notes', $updates)) {
+            $updates['notes'] = null;
+        }
     }
 
     /**
@@ -258,6 +262,10 @@ class UnitMovementService
 
         if ($condition !== null) {
             $updates['unit_condition'] = $condition;
+        }
+
+        if (! array_key_exists('notes', $updates)) {
+            $updates['notes'] = null;
         }
     }
 

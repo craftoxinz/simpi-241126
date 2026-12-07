@@ -36,21 +36,15 @@ class EquipmentUnitController extends Controller
         $condition = $request->string('condition')->trim()->value();
         $perPage = $request->integer('per_page', 10);
 
+        if ($equipmentId > 0 && ! Equipment::query()->whereKey($equipmentId)->exists()) {
+            $equipmentId = 0;
+        }
+
         if (! in_array($status, array_column(EquipmentUnitStatus::cases(), 'value'), true)) {
             $status = '';
         }
 
-        $damagedConditions = [
-            EquipmentUnitCondition::MinorDamage->value,
-            EquipmentUnitCondition::MajorDamage->value,
-        ];
-
-        $allowedConditions = [
-            'damaged',
-            ...array_column(EquipmentUnitCondition::cases(), 'value'),
-        ];
-
-        if (! in_array($condition, $allowedConditions, true)) {
+        if (! in_array($condition, array_column(EquipmentUnitCondition::cases(), 'value'), true)) {
             $condition = '';
         }
 
@@ -60,107 +54,91 @@ class EquipmentUnitController extends Controller
 
         $canManagePurchasePrice = $request->user()?->can('managePurchasePrice', EquipmentUnit::class) ?? false;
 
-        $units = EquipmentUnit::query()
-            ->whereHas('equipment')
-            ->select([
-                'id',
-                'equipment_id',
-                'unit_code',
-                'status',
-                'unit_condition',
-                'purchase_price',
-                'notes',
-                'created_at',
-                'updated_at',
-            ])
-            ->with([
-                'equipment:id,category_id,name,slug',
-                'equipment.category:id,name,icon',
-            ])
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $query->where(function (Builder $nested) use ($search): void {
-                    $nested
-                        ->where('unit_code', 'like', "%{$search}%")
-                        ->orWhere('notes', 'like', "%{$search}%")
-                        ->orWhereHas('equipment', function (Builder $equipmentQuery) use ($search): void {
-                            $equipmentQuery->where('name', 'like', "%{$search}%");
-                        });
-                });
-            })
-            ->when($equipmentId > 0, fn (Builder $query): Builder => $query->where('equipment_id', $equipmentId))
-            ->when($status !== '', fn (Builder $query): Builder => $query->where('status', $status))
-            ->when($condition !== '', function (Builder $query) use ($condition, $damagedConditions): void {
-                if ($condition === 'damaged') {
-                    $query->whereIn('unit_condition', $damagedConditions);
-
-                    return;
-                }
-
-                $query->where('unit_condition', $condition);
-            })
-            ->orderBy('unit_code')
-            ->orderBy('id')
-            ->paginate($perPage)
-            ->withQueryString()
-            ->through(fn (EquipmentUnit $unit): array => [
-                'id' => $unit->id,
-                'equipment_id' => $unit->equipment_id,
-                'equipment_slug' => $unit->equipment->slug,
-                'equipment_name' => $unit->equipment->name,
-                'category_name' => $unit->equipment->category->name,
-                'category_icon' => $unit->equipment->category->icon,
-                'unit_code' => $unit->unit_code,
-                'status' => $unit->status->value,
-                'status_label' => $unit->status->label(),
-                'unit_condition' => $unit->unit_condition->value,
-                'unit_condition_label' => $unit->unit_condition->label(),
-                'purchase_price' => $canManagePurchasePrice && $unit->purchase_price !== null
-                    ? (float) $unit->purchase_price
-                    : null,
-                'notes' => $unit->notes,
-                'created_at' => $unit->created_at?->toISOString(),
-                'updated_at' => $unit->updated_at?->toISOString(),
-            ]);
-
-        /** @var object{total: int|string, active: int|string|null, available: int|string|null, rented: int|string|null, maintenance: int|string|null, damaged: int|string|null}|null $stats */
-        $stats = EquipmentUnit::query()
-            ->whereHas('equipment')
-            ->toBase()
-            ->selectRaw('COUNT(*) as total')
-            ->selectRaw('SUM(CASE WHEN status != ? THEN 1 ELSE 0 END) as active', [EquipmentUnitStatus::Inactive->value])
-            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as available', [EquipmentUnitStatus::Available->value])
-            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as rented', [EquipmentUnitStatus::Rented->value])
-            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as maintenance', [EquipmentUnitStatus::Maintenance->value])
-            ->selectRaw('SUM(CASE WHEN unit_condition IN (?, ?) THEN 1 ELSE 0 END) as damaged', $damagedConditions)
-            ->first();
-
-        $equipmentOptions = Equipment::query()
-            ->select(['id', 'name'])
-            ->orderBy('name')
-            ->get()
-            ->map(fn (Equipment $equipment): array => [
-                'value' => (string) $equipment->id,
-                'label' => $equipment->name,
-            ])
-            ->all();
-
         return Inertia::render('equipment-units/index', [
-            'units' => $units,
-            'equipmentOptions' => $equipmentOptions,
+            'units' => fn () => EquipmentUnit::query()
+                ->whereHas('equipment')
+                ->select([
+                    'id',
+                    'equipment_id',
+                    'unit_code',
+                    'status',
+                    'unit_condition',
+                    'purchase_price',
+                    'notes',
+                ])
+                ->with([
+                    'equipment:id,category_id,name,slug',
+                    'equipment.category:id,name',
+                ])
+                ->when($search !== '', function (Builder $query) use ($search): void {
+                    $query->where(function (Builder $nested) use ($search): void {
+                        $nested
+                            ->where('unit_code', 'like', "%{$search}%")
+                            ->orWhere('notes', 'like', "%{$search}%")
+                            ->orWhereHas('equipment', function (Builder $equipmentQuery) use ($search): void {
+                                $equipmentQuery->where('name', 'like', "%{$search}%");
+                            });
+                    });
+                })
+                ->when($equipmentId > 0, fn (Builder $query): Builder => $query->where('equipment_id', $equipmentId))
+                ->when($status !== '', fn (Builder $query): Builder => $query->where('status', $status))
+                ->when($condition !== '', fn (Builder $query): Builder => $query->where('unit_condition', $condition))
+                ->orderBy('unit_code')
+                ->orderBy('id')
+                ->paginate($perPage)
+                ->withQueryString()
+                ->through(fn (EquipmentUnit $unit): array => [
+                    'id' => $unit->id,
+                    'equipment_id' => $unit->equipment_id,
+                    'equipment_slug' => $unit->equipment->slug,
+                    'equipment_name' => $unit->equipment->name,
+                    'category_name' => $unit->equipment->category->name,
+                    'unit_code' => $unit->unit_code,
+                    'status' => $unit->status->value,
+                    'status_label' => $unit->status->label(),
+                    'unit_condition' => $unit->unit_condition->value,
+                    'unit_condition_label' => $unit->unit_condition->label(),
+                    'purchase_price' => $canManagePurchasePrice && $unit->purchase_price !== null
+                        ? (float) $unit->purchase_price
+                        : null,
+                    'notes' => $unit->notes,
+                ]),
+            'equipmentOptions' => fn (): array => Equipment::query()
+                ->select(['id', 'name'])
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Equipment $equipment): array => [
+                    'value' => (string) $equipment->id,
+                    'label' => $equipment->name,
+                ])
+                ->all(),
             'filters' => [
                 'search' => $search,
                 'equipment_id' => $equipmentId > 0 ? (string) $equipmentId : '',
                 'status' => $status,
                 'condition' => $condition,
             ],
-            'stats' => [
-                'total' => (int) ($stats->total ?? 0),
-                'active' => (int) ($stats->active ?? 0),
-                'available' => (int) ($stats->available ?? 0),
-                'rented' => (int) ($stats->rented ?? 0),
-                'maintenance' => (int) ($stats->maintenance ?? 0),
-                'damaged' => (int) ($stats->damaged ?? 0),
-            ],
+            'stats' => function () use ($equipmentId): array {
+                /** @var object{total: int|string, available: int|string|null, rented: int|string|null, maintenance: int|string|null, inactive: int|string|null}|null $stats */
+                $stats = EquipmentUnit::query()
+                    ->whereHas('equipment')
+                    ->when($equipmentId > 0, fn (Builder $query): Builder => $query->where('equipment_id', $equipmentId))
+                    ->toBase()
+                    ->selectRaw('COUNT(*) as total')
+                    ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as available', [EquipmentUnitStatus::Available->value])
+                    ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as rented', [EquipmentUnitStatus::Rented->value])
+                    ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as maintenance', [EquipmentUnitStatus::Maintenance->value])
+                    ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as inactive', [EquipmentUnitStatus::Inactive->value])
+                    ->first();
+
+                return [
+                    'total' => (int) ($stats->total ?? 0),
+                    'available' => (int) ($stats->available ?? 0),
+                    'rented' => (int) ($stats->rented ?? 0),
+                    'maintenance' => (int) ($stats->maintenance ?? 0),
+                    'inactive' => (int) ($stats->inactive ?? 0),
+                ];
+            },
             'statusOptions' => EquipmentUnitStatus::options(),
             'conditionOptions' => EquipmentUnitCondition::options(),
             'canManagePurchasePrice' => $canManagePurchasePrice,

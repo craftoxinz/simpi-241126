@@ -39,7 +39,7 @@ class UpdateEquipmentUnitRequest extends FormRequest
             'notes' => $notes !== '' ? $notes : null,
         ];
 
-        if ($this->user()?->can('managePurchasePrice', EquipmentUnit::class)) {
+        if ($this->exists('purchase_price') && $this->user()?->can('managePurchasePrice', EquipmentUnit::class)) {
             $payload['purchase_price'] = $rawPurchasePrice === '' ? null : $rawPurchasePrice;
         }
 
@@ -63,7 +63,7 @@ class UpdateEquipmentUnitRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
 
-        if ($this->user()?->can('managePurchasePrice', EquipmentUnit::class)) {
+        if ($this->exists('purchase_price') && $this->user()?->can('managePurchasePrice', EquipmentUnit::class)) {
             $rules['purchase_price'] = ['nullable', 'numeric', 'min:0', 'max:9999999999.99'];
         }
 

@@ -35,6 +35,7 @@ type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     equipmentId?: number | null;
+    defaultEquipmentId?: number | null;
     equipmentOptions?: SelectOption[];
     unit: EquipmentUnitItem | null;
     statusOptions: SelectOption[];
@@ -45,6 +46,7 @@ type Props = {
 
 type FormBodyProps = {
     equipmentId: number | null;
+    defaultEquipmentId: number | null;
     equipmentOptions: SelectOption[];
     unit: EquipmentUnitItem | null;
     statusOptions: SelectOption[];
@@ -57,6 +59,7 @@ type FormBodyProps = {
 
 function EquipmentUnitFormBody({
     equipmentId,
+    defaultEquipmentId,
     equipmentOptions,
     unit,
     statusOptions,
@@ -74,8 +77,9 @@ function EquipmentUnitFormBody({
     const defaultStatus = statusOptions[0]?.value ?? 'available';
     const defaultCondition = conditionOptions[0]?.value ?? 'good';
 
+    const initialEquipmentId = targetEquipmentIdProp ?? defaultEquipmentId;
     const [selectedEquipmentId, setSelectedEquipmentId] = useState<string>(
-        targetEquipmentIdProp !== null ? String(targetEquipmentIdProp) : '',
+        initialEquipmentId !== null ? String(initialEquipmentId) : '',
     );
     const [equipmentError, setEquipmentError] = useState<string | undefined>(
         undefined,
@@ -232,7 +236,7 @@ function EquipmentUnitFormBody({
                             disabled={form.processing}
                             aria-invalid={Boolean(form.errors.unit_code)}
                             required
-                            autoFocus
+                            autoFocus={!needsEquipmentSelection}
                         />
                         <p className="text-xs text-muted-foreground">
                             Kode unik yang stabil untuk pencarian manual dan
@@ -409,6 +413,7 @@ export function EquipmentUnitFormSheet({
     open,
     onOpenChange,
     equipmentId = null,
+    defaultEquipmentId = null,
     equipmentOptions = [],
     unit,
     statusOptions,
@@ -445,6 +450,7 @@ export function EquipmentUnitFormSheet({
                 <EquipmentUnitFormBody
                     key={sessionKey}
                     equipmentId={equipmentId}
+                    defaultEquipmentId={defaultEquipmentId}
                     equipmentOptions={equipmentOptions}
                     unit={unit}
                     statusOptions={statusOptions}
