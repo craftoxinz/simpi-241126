@@ -136,18 +136,17 @@ Mendukung: FR-01.5, FR-06.4.
 
 Unit fisik yang dikelola secara terpusat lintas seluruh alat pada halaman **Unit Fisik** maupun melalui tab unit di halaman detail tiap alat. Setiap unit punya kode unik yang sekaligus menjadi isi QR-Code.
 
-| Kolom                      | Tipe                | Null | Keterangan                                                                                                                  |
-| -------------------------- | ------------------- | :--: | --------------------------------------------------------------------------------------------------------------------------- |
-| `id`                       | bigint unsigned, PK |      |                                                                                                                             |
-| `equipment_id`             | FK → `equipment.id` |      |                                                                                                                             |
-| `unit_code`                | string(255), unik   |      | Contoh: `TENT-MSR-001`. Stabil karena dicetak di QR (FR-07.3) (panjang dibatasi di validasi)                                |
-| `status`                   | string(50), indeks  |      | `available`, `rented`, `maintenance`. Default `available`. Unit `maintenance` otomatis tidak dihitung sebagai stok tersedia |
-| `unit_condition`           | string(50)          |      | `good`, `minor_damage`, `major_damage`. Default `good` (panjang boleh dibatasi di validasi)                                 |
-| `purchase_price`           | decimal(12,2)       |  ✓   | FR-13.9                                                                                                                     |
-| `is_active`                | boolean             |      | Default `true`. `false` mengeluarkan unit dari rotasi (hilang, rusak berat)                                                 |
-| `notes`                    | text                |  ✓   |                                                                                                                             |
-| `created_at`, `updated_at` | timestamp           |  ✓   |                                                                                                                             |
-| `deleted_at`               | timestamp           |  ✓   | Soft delete                                                                                                                 |
+| Kolom                      | Tipe                | Null | Keterangan                                                                                                                                                                    |
+| -------------------------- | ------------------- | :--: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | bigint unsigned, PK |      |                                                                                                                                                                               |
+| `equipment_id`             | FK → `equipment.id` |      |                                                                                                                                                                               |
+| `unit_code`                | string(255), unik   |      | Contoh: `TENT-MSR-001`. Stabil karena dicetak di QR (FR-07.3) (panjang dibatasi di validasi)                                                                                  |
+| `status`                   | string(50), indeks  |      | `available`, `rented`, `maintenance`, `inactive`. Default `available`. Unit `maintenance` (diservis) dan `inactive` (nonaktif, mis. hilang/rusak berat) keluar dari stok siap |
+| `unit_condition`           | string(50)          |      | `good`, `minor_damage`, `major_damage`. Default `good` (panjang boleh dibatasi di validasi)                                                                                   |
+| `purchase_price`           | decimal(12,2)       |  ✓   | FR-13.9                                                                                                                                                                       |
+| `notes`                    | text                |  ✓   |                                                                                                                                                                               |
+| `created_at`, `updated_at` | timestamp           |  ✓   |                                                                                                                                                                               |
+| `deleted_at`               | timestamp           |  ✓   | Soft delete (arsip permanen / `retired`). Diblokir saat status unit `rented` atau `maintenance` (BR-20)                                                                       |
 
 Catatan: kolom kondisi bernama `unit_condition` karena `condition` adalah kata yang dicadangkan di MySQL.
 
@@ -273,20 +272,20 @@ Mendukung: FR-13.2, FR-03.4.
 
 ### 3.12 `unit_events`
 
-Buku besar keluar-masuk dan riwayat siklus hidup per unit (_append-only ledger_ — hanya ditambah, tidak pernah diubah). Mencatat seluruh aktivitas keluar-masuk gudang (stok masuk, kirim/selesai perawatan, nonaktif/aktifkan rotasi, arsip unit, audit kondisi) maupun serah terima dan pengembalian sewa (FR-06, FR-08.5, FR-09.1).
+Buku besar keluar-masuk dan riwayat siklus hidup per unit (_append-only ledger_ — hanya ditambah, tidak pernah diubah). Mencatat seluruh aktivitas keluar-masuk gudang (stok masuk, kirim/selesai perawatan, nonaktifkan/aktifkan unit, arsip unit, audit kondisi) maupun serah terima dan pengembalian sewa (FR-06, FR-08.5, FR-09.1).
 
-| Kolom               | Tipe                      | Null | Keterangan                                                                                                                                      |
-| ------------------- | ------------------------- | :--: | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                | bigint unsigned, PK       |      |                                                                                                                                                 |
-| `equipment_unit_id` | FK → `equipment_units.id` |      |                                                                                                                                                 |
-| `booking_id`        | FK → `bookings.id`        |  ✓   | Terisi hanya untuk event sewa (`handover`, `return`). Ditambahkan melalui migration lanjutan saat modul booking diimplementasikan               |
-| `booking_item_id`   | FK → `booking_items.id`   |  ✓   | Item booking yang dipenuhi unit ini untuk event sewa. Ditambahkan melalui migration lanjutan saat modul booking diimplementasikan               |
-| `type`              | string(30)                |      | `stock_in`, `maintenance_out`, `maintenance_in`, `deactivated`, `reactivated`, `retired`, `condition_updated`, `handover`, `return`             |
-| `direction`         | string(15)                |      | Arah pergerakan stok: `in` (masuk), `out` (keluar), `neutral` (audit kondisi). Diderivasi otomatis dari `type` untuk filter dan statistik cepat |
-| `unit_condition`    | string(50)                |  ✓   | Snapshot kondisi unit saat kejadian (`good`, `minor_damage`, `major_damage`) (FR-09.2)                                                          |
-| `notes`             | text                      |  ✓   | Alasan mutasi, detail servis/perawatan, atau catatan pengecekan kondisi                                                                         |
-| `staff_id`          | FK → `users.id`           |      | Staf/pengelola yang mencatat aksi                                                                                                               |
-| `created_at`        | timestamp, indeks         |      | Waktu kejadian. Tidak ada `updated_at`                                                                                                          |
+| Kolom               | Tipe                      | Null | Keterangan                                                                                                                                                                                                                                                                              |
+| ------------------- | ------------------------- | :--: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | bigint unsigned, PK       |      |                                                                                                                                                                                                                                                                                         |
+| `equipment_unit_id` | FK → `equipment_units.id` |      |                                                                                                                                                                                                                                                                                         |
+| `booking_id`        | FK → `bookings.id`        |  ✓   | Terisi hanya untuk event sewa (`handover`, `return`). Ditambahkan melalui migration lanjutan saat modul booking diimplementasikan                                                                                                                                                       |
+| `booking_item_id`   | FK → `booking_items.id`   |  ✓   | Item booking yang dipenuhi unit ini untuk event sewa. Ditambahkan melalui migration lanjutan saat modul booking diimplementasikan                                                                                                                                                       |
+| `type`              | string(30)                |      | `stock_in`, `maintenance_out`, `maintenance_in`, `deactivated`, `reactivated`, `retired`, `condition_updated`, `handover`, `return`                                                                                                                                                     |
+| `direction`         | string(15)                |      | Kelompok aktivitas: `in` (masuk: stok baru, pengembalian sewa, selesai perawatan), `out` (keluar: serah terima sewa, keluar perawatan, arsip unit), `status` (nonaktifkan/aktifkan unit), `audit` (pembaruan kondisi). Diderivasi otomatis dari `type` untuk filter dan statistik cepat |
+| `unit_condition`    | string(50)                |  ✓   | Snapshot kondisi unit saat kejadian (`good`, `minor_damage`, `major_damage`) (FR-09.2)                                                                                                                                                                                                  |
+| `notes`             | text                      |  ✓   | Alasan mutasi, detail servis/perawatan, atau catatan pengecekan kondisi                                                                                                                                                                                                                 |
+| `staff_id`          | FK → `users.id`           |      | Staf/pengelola yang mencatat aksi                                                                                                                                                                                                                                                       |
+| `created_at`        | timestamp, indeks         |      | Waktu kejadian. Tidak ada `updated_at`                                                                                                                                                                                                                                                  |
 
 Mendukung: FR-06.5, FR-08, FR-09.
 
@@ -330,25 +329,25 @@ Mendukung: FR-14, FR-15.5.
 
 ### 4.1 Indeks tambahan
 
-| Tabel               | Indeks                               | Alasan                                                                           |
-| ------------------- | ------------------------------------ | -------------------------------------------------------------------------------- |
-| `bookings`          | (`status`, `start_date`, `end_date`) | Cek ketersediaan dan filter pesanan                                              |
-| `bookings`          | (`status`, `expires_at`)             | Job kedaluwarsa                                                                  |
-| `bookings`          | (`user_id`, `created_at`)            | Riwayat penyewa                                                                  |
-| `booking_items`     | `equipment_id`                       | Cek ketersediaan dan alat terlaris                                               |
-| `unit_events`       | (`equipment_unit_id`, `created_at`)  | Riwayat per unit                                                                 |
-| `unit_events`       | (`direction`, `created_at`)          | Filter arah masuk/keluar/audit dan ringkasan bulanan pada halaman Log Inventaris |
-| `unit_events`       | (`type`, `created_at`)               | Filter jenis aktivitas mutasi dan riwayat sewa                                   |
-| `unit_events`       | `created_at`                         | Urutan log terbaru secara global dan filter rentang waktu                        |
-| `unit_events`       | (`booking_item_id`, `type`)          | Menghitung sisa unit yang belum diserahkan (ditambahkan bersama modul booking)   |
-| `financial_records` | (`type`, `transaction_date`)         | Laporan bulanan                                                                  |
-| `reviews`           | (`equipment_id`, `is_hidden`)        | Rating rata-rata                                                                 |
+| Tabel               | Indeks                               | Alasan                                                                                                          |
+| ------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `bookings`          | (`status`, `start_date`, `end_date`) | Cek ketersediaan dan filter pesanan                                                                             |
+| `bookings`          | (`status`, `expires_at`)             | Job kedaluwarsa                                                                                                 |
+| `bookings`          | (`user_id`, `created_at`)            | Riwayat penyewa                                                                                                 |
+| `booking_items`     | `equipment_id`                       | Cek ketersediaan dan alat terlaris                                                                              |
+| `unit_events`       | (`equipment_unit_id`, `created_at`)  | Riwayat per unit                                                                                                |
+| `unit_events`       | (`direction`, `created_at`)          | Filter kelompok aktivitas (`masuk`/`keluar`/`status`/`audit`) dan ringkasan bulanan pada halaman Log Inventaris |
+| `unit_events`       | (`type`, `created_at`)               | Filter jenis aktivitas mutasi dan riwayat sewa                                                                  |
+| `unit_events`       | `created_at`                         | Urutan log terbaru secara global dan filter rentang waktu                                                       |
+| `unit_events`       | (`booking_item_id`, `type`)          | Menghitung sisa unit yang belum diserahkan (ditambahkan bersama modul booking)                                  |
+| `financial_records` | (`type`, `transaction_date`)         | Laporan bulanan                                                                                                 |
+| `reviews`           | (`equipment_id`, `is_hidden`)        | Rating rata-rata                                                                                                |
 
 ### 4.2 Ketersediaan dan pencegahan dobel booking
 
 Booking dibuat per jenis alat dengan jumlah tertentu, jadi dobel booking tidak bisa dicegah dengan satu constraint `UNIQUE`. Aturannya:
 
-- Stok sebuah alat pada rentang tanggal = jumlah `equipment_units` yang `is_active = true`, `status != 'maintenance'`, dan tidak di-soft-delete, dikurangi total `booking_items.quantity` dari booking yang masih mengunci alat pada rentang yang beririsan.
+- Stok sebuah alat pada rentang tanggal = jumlah `equipment_units` yang `status NOT IN ('maintenance', 'inactive')` dan tidak di-soft-delete, dikurangi total `booking_items.quantity` dari booking yang masih mengunci alat pada rentang yang beririsan.
 - Status yang mengunci alat: `pending`, `accepted`, `active`, `cancel_requested`. Status `cancelled`, `rejected`, `expired`, dan `returned` melepas kunci (BR-02).
 - Dua rentang beririsan jika `start_date <= :end` dan `end_date >= :start`.
 - Booking `active` yang sudah melewati `end_date` tetap dianggap mengunci sampai alat dikembalikan.
@@ -416,11 +415,11 @@ Keputusan perancangan yang perlu diketahui saat membaca atau mengubah skema ini.
 3. **`booking_items` tanpa `unit_id`.** Satu item bisa berjumlah lebih dari satu, jadi satu kolom `unit_id` tidak cukup. Unit yang dipakai dilacak lewat `unit_events` (yang diberi kolom `booking_item_id`).
 4. **`cancellation_requests` ditambahkan** untuk FR-02.8, supaya alasan, status sebelumnya, dan keputusan tersimpan.
 5. **`booking_charges` ditambahkan** supaya denda dan ganti rugi yang belum dibayar tetap tercatat (P15) dan invoice akhir bisa dirinci (FR-03.4).
-6. **`equipment_units.is_active` ditambahkan.** Unit yang hilang atau rusak berat perlu bisa dikeluarkan dari rotasi. Kolom ini membuat unit seperti itu tidak ikut dihitung sebagai stok.
+6. **Status nonaktif disatukan di `equipment_units.status` (`inactive`), tanpa kolom `is_active` terpisah.** Karena keempat status siklus hidup unit (`available`, `rented`, `maintenance`, `inactive`) bersifat saling eksklusif, penyatuan ini mencegah kombinasi status yang bertentangan (mis. `rented` sekaligus nonaktif) dan menyederhanakan perhitungan stok. Unit berstatus `rented` dan `maintenance` tidak dapat diarsipkan (`deleted_at`) sebelum proses sewa atau perawatannya diselesaikan (BR-20).
 7. **`bookings.expires_at` ditambahkan** agar job kedaluwarsa cukup membandingkan satu kolom berindeks.
 8. **Tidak ada tabel `payments` terpisah.** Pembayaran DP, pelunasan, dan denda terwakili oleh `down_payments`, `bookings.payment_status`, `booking_charges`, dan `financial_records`.
 9. **Nilai `unit_condition` (`good`, `minor_damage`, `major_damage`) adalah asumsi.** Daftar nilai kondisi belum ditetapkan di PRD.
-10. **`unit_events` disatukan sebagai _append-only ledger_ untuk seluruh keluar-masuk inventaris dan sewa.** Daripada memisahkan tabel mutasi gudang dan tabel serah terima sewa, semua siklus hidup unit (`stock_in`, `maintenance_out`, `maintenance_in`, `deactivated`, `reactivated`, `retired`, `condition_updated`, `handover`, `return`) dicatat di satu tabel kronologis dengan kolom `direction` (`in`, `out`, `neutral`) dan status `equipment_units.status = maintenance` agar unit yang diservis otomatis keluar dari ketersediaan sewa tanpa menonaktifkan rotasinya. Kolom relasi `booking_id` dan `booking_item_id` bersifat nullable dan ditambahkan bersama migration modul booking.
+10. **`unit_events` disatukan sebagai _append-only ledger_ untuk seluruh keluar-masuk inventaris dan sewa.** Daripada memisahkan tabel mutasi gudang dan tabel serah terima sewa, semua siklus hidup unit (`stock_in`, `maintenance_out`, `maintenance_in`, `deactivated`, `reactivated`, `retired`, `condition_updated`, `handover`, `return`) dicatat di satu tabel kronologis dengan kolom `direction` (`in`, `out`, `status`, `audit`), sehingga unit dalam perawatan (`maintenance`) maupun nonaktif (`inactive`) otomatis keluar dari ketersediaan sewa sambil tetap mempertahankan jejak riwayatnya. Kolom relasi `booking_id` dan `booking_item_id` bersifat nullable dan ditambahkan bersama migration modul booking.
 11. **`equipment.category_id` tetap `NOT NULL` tanpa `ON DELETE SET NULL` atau `CASCADE`.** Untuk mencegah alat kehilangan kategori maupun terhapus tidak sengaja saat kategori dihapus, penghapusan kategori yang masih direferensikan alat (termasuk yang sudah di-soft-delete) menggunakan pola _reassign on delete_ secara atomik dalam transaksi (bagian 4.7, BR-18).
 
 ## 7. Hal yang Bergantung pada Open Questions
