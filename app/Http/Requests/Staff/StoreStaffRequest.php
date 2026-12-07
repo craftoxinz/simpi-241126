@@ -24,6 +24,27 @@ class StoreStaffRequest extends FormRequest
     }
 
     /**
+     * Prepare the data for validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        $prepared = [];
+
+        if (is_string($this->input('email'))) {
+            $prepared['email'] = mb_strtolower(trim($this->input('email')));
+        }
+
+        if (is_string($this->input('phone_number'))) {
+            $phoneNumber = trim($this->input('phone_number'));
+            $prepared['phone_number'] = $phoneNumber !== '' ? $phoneNumber : null;
+        }
+
+        if ($prepared !== []) {
+            $this->merge($prepared);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -33,10 +54,7 @@ class StoreStaffRequest extends FormRequest
         /** @var User $actor */
         $actor = $this->user();
 
-        $allowedRoles = array_map(
-            fn (UserRole $role): string => $role->value,
-            UserRole::manageableBy($actor->role),
-        );
+        $allowedRoles = UserRole::manageableValuesBy($actor->role);
 
         return [
             'name' => ['required', 'string', 'max:255'],

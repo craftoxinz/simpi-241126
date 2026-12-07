@@ -65,6 +65,19 @@ enum UserRole: string
     }
 
     /**
+     * Get the string values of staff roles manageable by the given actor role.
+     *
+     * @return list<string>
+     */
+    public static function manageableValuesBy(self $actorRole): array
+    {
+        return array_map(
+            static fn (self $role): string => $role->value,
+            self::manageableBy($actorRole),
+        );
+    }
+
+    /**
      * Get the default destination path for this role after authentication.
      */
     public function homeRoute(): string

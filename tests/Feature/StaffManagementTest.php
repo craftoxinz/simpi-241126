@@ -2,6 +2,7 @@
 
 use App\Enums\UserRole;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -361,4 +362,150 @@ test('admin and owner manager can toggle status within their scope and cannot de
     $this->actingAs($admin)
         ->patch(route('staff.toggle-status', $customer))
         ->assertNotFound();
+});
+
+test('staff creation and update normalize email to lowercase and blank phone number to null', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->post(route('staff.store'), [
+            'name' => 'Budi Santoso',
+            'email' => '  Budi.Santoso@Example.TEST  ',
+            'phone_number' => '   ',
+            'role' => UserRole::Cashier->value,
+            'password' => 'secret-pass-123',
+            'password_confirmation' => 'secret-pass-123',
+        ])
+        ->assertRedirect(route('staff.index'));
+
+    $staff = User::where('email', 'budi.santoso@example.test')->first();
+
+    expect($staff)->not->toBeNull()
+        ->and($staff->phone_number)->toBeNull();
+
+    $this->actingAs($admin)
+        ->put(route('staff.update', $staff), [
+            'name' => 'Budi Diperbarui',
+            'email' => '  BUDI.BARU@Example.TEST ',
+            'phone_number' => '   ',
+            'role' => UserRole::WarehouseStaff->value,
+        ])
+        ->assertRedirect();
+
+    $staff->refresh();
+
+    expect($staff->email)->toBe('budi.baru@example.test')
+        ->and($staff->phone_number)->toBeNull();
+});
+
+test('staff index omits unused created_at field and supports inertia partial reloads', function () {
+    $admin = User::factory()->admin()->create();
+    $cashier = User::factory()->cashier()->create();
+
+    $this->actingAs($admin)
+        ->get(route('staff.index', ['role' => UserRole::Cashier->value]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('staff/index')
+            ->has('staff.data', 1)
+            ->where('staff.data.0.id', $cashier->id)
+            ->missing('staff.data.0.created_at')
+            ->reloadOnly(['staff', 'filters'], fn (Assert $reload) => $reload
+                ->has('staff.data', 1)
+                ->has('filters')
+                ->missing('roleOptions')
+            )
+        );
+});
+
+test('deactivating a staff account revokes their remember token and database sessions', function () {
+    config()->set('session.driver', 'database');
+
+    $admin = User::factory()->admin()->create(['remember_token' => 'admin-remember-token']);
+    $cashier = User::factory()->cashier()->create(['remember_token' => 'cashier-remember-token']);
+
+    DB::table('sessions')->insert([
+        [
+            'id' => 'admin-session-1',
+            'user_id' => $admin->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Pest',
+            'payload' => 'payload',
+            'last_activity' => now()->timestamp,
+        ],
+        [
+            'id' => 'cashier-session-1',
+            'user_id' => $cashier->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Pest',
+            'payload' => 'payload',
+            'last_activity' => now()->timestamp,
+        ],
+    ]);
+
+    $this->actingAs($admin)
+        ->patch(route('staff.toggle-status', $cashier))
+        ->assertRedirect();
+
+    expect($cashier->fresh()->is_active)->toBeFalse()
+        ->and($cashier->fresh()->remember_token)->toBeNull()
+        ->and($admin->fresh()->remember_token)->toBe('admin-remember-token');
+
+    $this->assertDatabaseMissing('sessions', ['id' => 'cashier-session-1']);
+    $this->assertDatabaseHas('sessions', ['id' => 'admin-session-1']);
+});
+
+test('resetting another staff password revokes their sessions and remember token without affecting self password updates', function () {
+    config()->set('session.driver', 'database');
+
+    $admin = User::factory()->admin()->create(['remember_token' => 'admin-remember-token']);
+    $cashier = User::factory()->cashier()->create(['remember_token' => 'cashier-remember-token']);
+
+    DB::table('sessions')->insert([
+        [
+            'id' => 'admin-session-2',
+            'user_id' => $admin->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Pest',
+            'payload' => 'payload',
+            'last_activity' => now()->timestamp,
+        ],
+        [
+            'id' => 'cashier-session-2',
+            'user_id' => $cashier->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Pest',
+            'payload' => 'payload',
+            'last_activity' => now()->timestamp,
+        ],
+    ]);
+
+    // Updating another staff's password revokes their sessions & remember_token
+    $this->actingAs($admin)
+        ->put(route('staff.update', $cashier), [
+            'name' => $cashier->name,
+            'email' => $cashier->email,
+            'role' => $cashier->role->value,
+            'password' => 'reset-secret-123',
+            'password_confirmation' => 'reset-secret-123',
+        ])
+        ->assertRedirect();
+
+    expect($cashier->fresh()->remember_token)->toBeNull();
+    $this->assertDatabaseMissing('sessions', ['id' => 'cashier-session-2']);
+    $this->assertDatabaseHas('sessions', ['id' => 'admin-session-2']);
+
+    // Updating own password preserves own session & remember_token
+    $this->actingAs($admin)
+        ->put(route('staff.update', $admin), [
+            'name' => $admin->name,
+            'email' => $admin->email,
+            'role' => $admin->role->value,
+            'password' => 'admin-new-secret-123',
+            'password_confirmation' => 'admin-new-secret-123',
+        ])
+        ->assertRedirect();
+
+    expect($admin->fresh()->remember_token)->toBe('admin-remember-token');
+    $this->assertDatabaseHas('sessions', ['id' => 'admin-session-2']);
 });

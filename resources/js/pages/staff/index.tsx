@@ -94,16 +94,60 @@ const statusFilterItems = [
 export default function StaffIndex({ staff, filters, roleOptions }: Props) {
     const { auth } = usePage().props;
     const currentUserId = auth.user?.id;
+    const normalizedRoleFilter = filters.role || 'all';
+    const normalizedStatusFilter = filters.status || 'all';
 
     const [search, setSearch] = useState(filters.search);
-    const [roleFilter, setRoleFilter] = useState(filters.role || 'all');
-    const [statusFilter, setStatusFilter] = useState(filters.status || 'all');
+    const [previousFiltersSearch, setPreviousFiltersSearch] = useState(
+        filters.search,
+    );
+    const [lastRequestedSearch, setLastRequestedSearch] = useState<
+        string | null
+    >(null);
+    const [roleFilter, setRoleFilter] = useState(normalizedRoleFilter);
+    const [previousRoleFilter, setPreviousRoleFilter] =
+        useState(normalizedRoleFilter);
+    const [statusFilter, setStatusFilter] = useState(normalizedStatusFilter);
+    const [previousStatusFilter, setPreviousStatusFilter] = useState(
+        normalizedStatusFilter,
+    );
 
     const [formSheetOpen, setFormSheetOpen] = useState(false);
     const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
 
     const [statusTarget, setStatusTarget] = useState<StaffMember | null>(null);
+    const [lastStatusTarget, setLastStatusTarget] =
+        useState<StaffMember | null>(null);
     const [togglingStatus, setTogglingStatus] = useState(false);
+
+    if (previousFiltersSearch !== filters.search) {
+        setPreviousFiltersSearch(filters.search);
+
+        if (filters.search === lastRequestedSearch) {
+            setLastRequestedSearch(null);
+        } else {
+            setLastRequestedSearch(null);
+            setSearch(filters.search);
+        }
+    }
+
+    if (previousRoleFilter !== normalizedRoleFilter) {
+        setPreviousRoleFilter(normalizedRoleFilter);
+        setRoleFilter(normalizedRoleFilter);
+    }
+
+    if (previousStatusFilter !== normalizedStatusFilter) {
+        setPreviousStatusFilter(normalizedStatusFilter);
+        setStatusFilter(normalizedStatusFilter);
+    }
+
+    if (statusTarget !== null && statusTarget !== lastStatusTarget) {
+        setLastStatusTarget(statusTarget);
+    }
+
+    const displayStatusTarget = statusTarget ?? lastStatusTarget;
+    const hasAppliedFilters =
+        filters.search !== '' || filters.role !== '' || filters.status !== '';
 
     const applyFilters = (next: {
         search: string;
@@ -111,11 +155,12 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
         status: string;
         perPage?: number;
     }) => {
+        const trimmedSearch = next.search.trim();
         const query: Record<string, string | number> = {};
         const perPage = next.perPage ?? staff.per_page;
 
-        if (next.search.trim() !== '') {
-            query.search = next.search.trim();
+        if (trimmedSearch !== '') {
+            query.search = trimmedSearch;
         }
 
         if (next.role !== 'all') {
@@ -130,10 +175,15 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
             query.per_page = perPage;
         }
 
+        if (trimmedSearch !== filters.search) {
+            setLastRequestedSearch(trimmedSearch);
+        }
+
         router.get(
             StaffController.index.url({ query }),
             {},
             {
+                only: ['staff', 'filters'],
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
@@ -208,17 +258,14 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
         setSearch('');
         setRoleFilter('all');
         setStatusFilter('all');
-        const query = staff.per_page !== 10 ? { per_page: staff.per_page } : {};
 
-        router.get(
-            StaffController.index.url({ query }),
-            {},
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
-        );
+        if (hasAppliedFilters) {
+            applyFilters({
+                search: '',
+                role: 'all',
+                status: 'all',
+            });
+        }
     };
 
     const handlePageChange = (url: string | null) => {
@@ -226,10 +273,17 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
             return;
         }
 
+        debouncedSearch.cancel();
+
+        if (search !== filters.search) {
+            setSearch(filters.search);
+        }
+
         router.get(
             url,
             {},
             {
+                only: ['staff', 'filters'],
                 preserveState: true,
                 preserveScroll: true,
             },
@@ -256,6 +310,7 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
             StaffController.toggleStatus.url(statusTarget.id),
             {},
             {
+                only: ['staff'],
                 preserveScroll: true,
                 onFinish: () => {
                     setTogglingStatus(false);
@@ -499,7 +554,10 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
                                                             {member.name}
                                                         </span>
                                                     </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
+                                                    <DropdownMenuContent
+                                                        align="end"
+                                                        className="w-auto"
+                                                    >
                                                         <DropdownMenuGroup>
                                                             <DropdownMenuItem
                                                                 onClick={() =>
@@ -584,14 +642,14 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            {statusTarget?.is_active
+                            {displayStatusTarget?.is_active
                                 ? 'Nonaktifkan akun staf?'
                                 : 'Aktifkan kembali akun staf?'}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            {statusTarget?.is_active
-                                ? `Akun ${statusTarget.name} (${statusTarget.email}) tidak akan bisa masuk ke sistem dan sesi aktifnya akan segera dikeluarkan.`
-                                : `Akun ${statusTarget?.name} (${statusTarget?.email}) akan kembali dapat masuk ke sistem sesuai perannya.`}
+                            {displayStatusTarget?.is_active
+                                ? `Akun ${displayStatusTarget.name} (${displayStatusTarget.email}) tidak akan bisa masuk ke sistem dan sesi aktifnya akan segera dikeluarkan.`
+                                : `Akun ${displayStatusTarget?.name} (${displayStatusTarget?.email}) akan kembali dapat masuk ke sistem sesuai perannya.`}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -600,7 +658,7 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
                         </AlertDialogCancel>
                         <AlertDialogAction
                             variant={
-                                statusTarget?.is_active
+                                displayStatusTarget?.is_active
                                     ? 'destructive'
                                     : 'default'
                             }
@@ -610,7 +668,7 @@ export default function StaffIndex({ staff, filters, roleOptions }: Props) {
                             {togglingStatus && (
                                 <Spinner data-icon="inline-start" />
                             )}
-                            {statusTarget?.is_active
+                            {displayStatusTarget?.is_active
                                 ? 'Ya, Nonaktifkan'
                                 : 'Ya, Aktifkan'}
                         </AlertDialogAction>

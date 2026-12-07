@@ -27,10 +27,7 @@ class StaffController extends Controller
         $actor = $request->user();
 
         $manageableRoles = UserRole::manageableBy($actor->role);
-        $manageableRoleValues = array_map(
-            fn (UserRole $role): string => $role->value,
-            $manageableRoles,
-        );
+        $manageableRoleValues = UserRole::manageableValuesBy($actor->role);
 
         $search = $request->string('search')->trim()->value();
         $roleFilter = $request->string('role')->trim()->value();
@@ -49,43 +46,43 @@ class StaffController extends Controller
             $perPage = 10;
         }
 
-        $staff = User::query()
-            ->select(['id', 'name', 'email', 'phone_number', 'role', 'is_active', 'created_at'])
-            ->whereIn('role', $manageableRoleValues)
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $query->where(function (Builder $nested) use ($search): void {
-                    $nested
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('phone_number', 'like', "%{$search}%");
-                });
-            })
-            ->when($roleFilter !== '', fn (Builder $query) => $query->where('role', $roleFilter))
-            ->when($statusFilter === 'active', fn (Builder $query) => $query->where('is_active', true))
-            ->when($statusFilter === 'inactive', fn (Builder $query) => $query->where('is_active', false))
-            ->latest('id')
-            ->paginate($perPage)
-            ->withQueryString()
-            ->through(fn (User $member): array => [
-                'id' => $member->id,
-                'name' => $member->name,
-                'email' => $member->email,
-                'phone_number' => $member->phone_number,
-                'role' => $member->role->value,
-                'role_label' => $member->role->label(),
-                'is_active' => $member->is_active,
-                'created_at' => $member->created_at?->toISOString(),
-            ]);
-
         return Inertia::render('staff/index', [
-            'staff' => $staff,
+            'staff' => fn () => User::query()
+                ->select(['id', 'name', 'email', 'phone_number', 'role', 'is_active'])
+                ->when(
+                    $roleFilter !== '',
+                    fn (Builder $query): Builder => $query->where('role', $roleFilter),
+                    fn (Builder $query): Builder => $query->whereIn('role', $manageableRoleValues),
+                )
+                ->when($search !== '', function (Builder $query) use ($search): void {
+                    $query->where(function (Builder $nested) use ($search): void {
+                        $nested
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")
+                            ->orWhere('phone_number', 'like', "%{$search}%");
+                    });
+                })
+                ->when($statusFilter === 'active', fn (Builder $query): Builder => $query->where('is_active', true))
+                ->when($statusFilter === 'inactive', fn (Builder $query): Builder => $query->where('is_active', false))
+                ->latest('id')
+                ->paginate($perPage)
+                ->withQueryString()
+                ->through(fn (User $member): array => [
+                    'id' => $member->id,
+                    'name' => $member->name,
+                    'email' => $member->email,
+                    'phone_number' => $member->phone_number,
+                    'role' => $member->role->value,
+                    'role_label' => $member->role->label(),
+                    'is_active' => $member->is_active,
+                ]),
             'filters' => [
                 'search' => $search,
                 'role' => $roleFilter,
                 'status' => $statusFilter,
             ],
-            'roleOptions' => array_map(
-                fn (UserRole $role): array => [
+            'roleOptions' => fn (): array => array_map(
+                static fn (UserRole $role): array => [
                     'value' => $role->value,
                     'label' => $role->label(),
                 ],
@@ -129,6 +126,9 @@ class StaffController extends Controller
     {
         $validated = $request->validated();
 
+        /** @var User $actor */
+        $actor = $request->user();
+
         $staff->fill([
             'name' => $validated['name'],
             'email' => $validated['email'],
@@ -136,11 +136,25 @@ class StaffController extends Controller
             'role' => $validated['role'],
         ]);
 
+        $shouldRevokeSessions = false;
+
         if ($request->filled('password')) {
             $staff->password = $validated['password'];
+
+            if (! $actor->is($staff)) {
+                $staff->setRememberToken(null);
+                $shouldRevokeSessions = true;
+            }
         }
 
-        $staff->save();
+        if ($shouldRevokeSessions) {
+            DB::transaction(function () use ($staff): void {
+                $staff->save();
+                $this->revokeUserSessions($staff);
+            });
+        } else {
+            $staff->save();
+        }
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -164,14 +178,21 @@ class StaffController extends Controller
 
         abort_if($actor->is($staff), 403, 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
 
-        $staff->is_active = ! $staff->is_active;
-        $staff->save();
+        $nextActive = ! $staff->is_active;
 
-        if (! $staff->is_active && config('session.driver') === 'database') {
-            DB::table((string) config('session.table', 'sessions'))
-                ->where('user_id', $staff->id)
-                ->delete();
-        }
+        DB::transaction(function () use ($staff, $nextActive): void {
+            $staff->is_active = $nextActive;
+
+            if (! $nextActive) {
+                $staff->setRememberToken(null);
+            }
+
+            $staff->save();
+
+            if (! $nextActive) {
+                $this->revokeUserSessions($staff);
+            }
+        });
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -181,5 +202,17 @@ class StaffController extends Controller
         ]);
 
         return back();
+    }
+
+    /**
+     * Delete all persisted database sessions belonging to the given staff account.
+     */
+    private function revokeUserSessions(User $staff): void
+    {
+        if (config('session.driver') === 'database') {
+            DB::table((string) config('session.table', 'sessions'))
+                ->where('user_id', $staff->id)
+                ->delete();
+        }
     }
 }
