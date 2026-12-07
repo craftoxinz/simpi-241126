@@ -368,7 +368,10 @@ export default function CategoriesIndex({
                                                             {category.name}
                                                         </span>
                                                     </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
+                                                    <DropdownMenuContent
+                                                        align="end"
+                                                        className="w-auto"
+                                                    >
                                                         <DropdownMenuGroup>
                                                             <DropdownMenuItem
                                                                 onClick={() =>
