@@ -17,6 +17,14 @@ class EquipmentUnitPolicy
     }
 
     /**
+     * Determine whether the user can view a specific physical unit and its QR-Code.
+     */
+    public function view(User $user, EquipmentUnit $equipmentUnit): bool
+    {
+        return $this->canManageInventory($user);
+    }
+
+    /**
      * Determine whether the user can create a physical unit.
      */
     public function create(User $user): bool

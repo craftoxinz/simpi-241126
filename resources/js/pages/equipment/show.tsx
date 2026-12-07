@@ -9,6 +9,8 @@ import {
     Images,
     Pencil,
     Plus,
+    Printer,
+    QrCode,
     RotateCcw,
     Search,
     Tag,
@@ -19,6 +21,7 @@ import {
 import { useState } from 'react';
 import EquipmentController from '@/actions/App/Http/Controllers/EquipmentController';
 import EquipmentUnitController from '@/actions/App/Http/Controllers/EquipmentUnitController';
+import EquipmentUnitQrController from '@/actions/App/Http/Controllers/EquipmentUnitQrController';
 import InventoryLogController from '@/actions/App/Http/Controllers/InventoryLogController';
 import { EquipmentFormSheet } from '@/components/equipment/equipment-form-sheet';
 import { EquipmentPhotoGallery } from '@/components/equipment/equipment-photo-gallery';
@@ -35,8 +38,13 @@ import type {
     EquipmentUnitItem,
     ManualUnitMovementType,
     SelectOption,
+    UnitCodeSuggestion,
 } from '@/components/equipment/types';
 import { UnitMovementDialog } from '@/components/equipment/unit-movement-dialog';
+import {
+    UnitQrDialog,
+    type UnitQrDialogTarget,
+} from '@/components/equipment/unit-qr-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -120,6 +128,7 @@ type Props = {
     categories: CategoryOption[];
     unitFilters: UnitFilters;
     summary: EquipmentSummary;
+    unitCodeSuggestion: UnitCodeSuggestion;
     statusOptions: SelectOption[];
     conditionOptions: SelectOption[];
     canManagePurchasePrice: boolean;
@@ -148,6 +157,7 @@ export default function EquipmentShow({
     categories,
     unitFilters,
     summary,
+    unitCodeSuggestion,
     statusOptions,
     conditionOptions,
     canManagePurchasePrice,
@@ -183,6 +193,7 @@ export default function EquipmentShow({
         unit: EquipmentUnitItem;
         actionType: ManualUnitMovementType;
     } | null>(null);
+    const [qrTarget, setQrTarget] = useState<UnitQrDialogTarget | null>(null);
     const [deleteUnitTarget, setDeleteUnitTarget] =
         useState<EquipmentUnitItem | null>(null);
     const [lastDeleteUnitTarget, setLastDeleteUnitTarget] =
@@ -634,13 +645,36 @@ export default function EquipmentShow({
                                 )}
                             </div>
 
-                            <Button
-                                variant="outline"
-                                onClick={handleOpenCreateUnit}
-                            >
-                                <Plus data-icon="inline-start" />
-                                Tambah Unit
-                            </Button>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {summary.total_units > 0 && (
+                                    <Button
+                                        variant="outline"
+                                        nativeButton={false}
+                                        render={
+                                            <Link
+                                                href={EquipmentUnitQrController.print(
+                                                    {
+                                                        query: {
+                                                            equipment_id:
+                                                                equipment.id,
+                                                        },
+                                                    },
+                                                )}
+                                            />
+                                        }
+                                    >
+                                        <Printer data-icon="inline-start" />
+                                        Cetak Label QR
+                                    </Button>
+                                )}
+                                <Button
+                                    variant="outline"
+                                    onClick={handleOpenCreateUnit}
+                                >
+                                    <Plus data-icon="inline-start" />
+                                    Tambah Unit
+                                </Button>
+                            </div>
                         </div>
 
                         <div className="overflow-hidden rounded-lg border">
@@ -847,6 +881,28 @@ export default function EquipmentShow({
                                                             )}
                                                             <DropdownMenuGroup>
                                                                 <DropdownMenuItem
+                                                                    onClick={() =>
+                                                                        setQrTarget(
+                                                                            {
+                                                                                id: unit.id,
+                                                                                unit_code:
+                                                                                    unit.unit_code,
+                                                                                equipment_name:
+                                                                                    equipment.name,
+                                                                                category_name:
+                                                                                    equipment
+                                                                                        .category
+                                                                                        ?.name ??
+                                                                                    null,
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <QrCode />
+                                                                    Lihat
+                                                                    QR-Code
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
                                                                     render={
                                                                         <Link
                                                                             href={InventoryLogController.index(
@@ -910,6 +966,7 @@ export default function EquipmentShow({
 
                     <TabsContent value="photos">
                         <EquipmentPhotoGallery
+                            key={equipment.id}
                             equipmentId={equipment.id}
                             equipmentName={equipment.name}
                             photos={photos}
@@ -975,11 +1032,12 @@ export default function EquipmentShow({
                 open={unitSheetOpen}
                 onOpenChange={setUnitSheetOpen}
                 equipmentId={equipment.id}
+                unitCodeSuggestion={unitCodeSuggestion}
                 unit={editingUnit}
                 statusOptions={statusOptions}
                 conditionOptions={conditionOptions}
                 canManagePurchasePrice={canManagePurchasePrice}
-                reloadOnly={['units', 'summary']}
+                reloadOnly={['units', 'summary', 'unitCodeSuggestion']}
             />
 
             <UnitMovementDialog
@@ -994,6 +1052,16 @@ export default function EquipmentShow({
                 actionType={movementTarget?.actionType ?? null}
                 conditionOptions={conditionOptions}
                 reloadOnly={['units', 'summary']}
+            />
+
+            <UnitQrDialog
+                open={qrTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setQrTarget(null);
+                    }
+                }}
+                unit={qrTarget}
             />
 
             <AlertDialog

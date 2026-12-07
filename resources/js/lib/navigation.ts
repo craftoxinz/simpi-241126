@@ -4,6 +4,7 @@ import {
     Boxes,
     LayoutGrid,
     Package,
+    QrCode,
     Tags,
     Users,
 } from 'lucide-react';
@@ -13,6 +14,7 @@ import { index as categoriesIndex } from '@/routes/categories';
 import { dashboard as customerDashboard } from '@/routes/customer';
 import { index as equipmentIndex } from '@/routes/equipment';
 import { index as equipmentUnitsIndex } from '@/routes/equipment-units';
+import { print as equipmentUnitsQrPrint } from '@/routes/equipment-units/qr';
 import { index as inventoryLogsIndex } from '@/routes/inventory-logs';
 import { index as staffIndex } from '@/routes/staff';
 import { dashboard as cashierDashboard } from '@/routes/staff/cashier';
@@ -80,6 +82,12 @@ const navigationGroups: readonly NavGroup[] = [
                 title: 'Unit Fisik',
                 href: equipmentUnitsIndex(),
                 icon: Boxes,
+                roles: ['admin', 'owner_manager', 'warehouse_staff'],
+            },
+            {
+                title: 'Cetak Label QR',
+                href: equipmentUnitsQrPrint(),
+                icon: QrCode,
                 roles: ['admin', 'owner_manager', 'warehouse_staff'],
             },
             {

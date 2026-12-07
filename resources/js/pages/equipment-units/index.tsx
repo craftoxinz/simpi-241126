@@ -8,6 +8,7 @@ import {
     History,
     Pencil,
     Plus,
+    QrCode,
     RotateCcw,
     Search,
     Trash2,
@@ -28,11 +29,16 @@ import {
 } from '@/components/equipment/equipment-status-badges';
 import { EquipmentUnitFormSheet } from '@/components/equipment/equipment-unit-form-sheet';
 import type {
+    EquipmentUnitSelectOption,
     GlobalEquipmentUnitItem,
     ManualUnitMovementType,
     SelectOption,
 } from '@/components/equipment/types';
 import { UnitMovementDialog } from '@/components/equipment/unit-movement-dialog';
+import {
+    UnitQrDialog,
+    type UnitQrDialogTarget,
+} from '@/components/equipment/unit-qr-dialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -102,7 +108,7 @@ type GlobalUnitStats = {
 
 type Props = {
     units: PaginatedData<GlobalEquipmentUnitItem>;
-    equipmentOptions: SelectOption[];
+    equipmentOptions: EquipmentUnitSelectOption[];
     filters: Filters;
     stats: GlobalUnitStats;
     statusOptions: SelectOption[];
@@ -154,6 +160,7 @@ export default function EquipmentUnitsIndex({
         unit: GlobalEquipmentUnitItem;
         actionType: ManualUnitMovementType;
     } | null>(null);
+    const [qrTarget, setQrTarget] = useState<UnitQrDialogTarget | null>(null);
     const [deleteTarget, setDeleteTarget] =
         useState<GlobalEquipmentUnitItem | null>(null);
     const [lastDeleteTarget, setLastDeleteTarget] =
@@ -811,6 +818,22 @@ export default function EquipmentUnitsIndex({
                                                     )}
                                                     <DropdownMenuGroup>
                                                         <DropdownMenuItem
+                                                            onClick={() =>
+                                                                setQrTarget({
+                                                                    id: unit.id,
+                                                                    unit_code:
+                                                                        unit.unit_code,
+                                                                    equipment_name:
+                                                                        unit.equipment_name,
+                                                                    category_name:
+                                                                        unit.category_name,
+                                                                })
+                                                            }
+                                                        >
+                                                            <QrCode />
+                                                            Lihat QR-Code
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
                                                             render={
                                                                 <Link
                                                                     href={EquipmentController.show(
@@ -903,7 +926,7 @@ export default function EquipmentUnitsIndex({
                 statusOptions={statusOptions}
                 conditionOptions={conditionOptions}
                 canManagePurchasePrice={canManagePurchasePrice}
-                reloadOnly={['units', 'stats']}
+                reloadOnly={['units', 'stats', 'equipmentOptions']}
             />
 
             <UnitMovementDialog
@@ -918,6 +941,16 @@ export default function EquipmentUnitsIndex({
                 actionType={movementTarget?.actionType ?? null}
                 conditionOptions={conditionOptions}
                 reloadOnly={['units', 'stats']}
+            />
+
+            <UnitQrDialog
+                open={qrTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setQrTarget(null);
+                    }
+                }}
+                unit={qrTarget}
             />
 
             <AlertDialog

@@ -6,6 +6,7 @@ use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\EquipmentPhotoController;
 use App\Http\Controllers\EquipmentUnitController;
 use App\Http\Controllers\EquipmentUnitMovementController;
+use App\Http\Controllers\EquipmentUnitQrController;
 use App\Http\Controllers\InventoryLogController;
 use App\Http\Controllers\StaffController;
 use Illuminate\Support\Facades\Route;
@@ -58,7 +59,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('role:'.UserRole::OwnerManager->value.','.UserRole::WarehouseStaff->value)
             ->group(function () {
                 Route::get('/', [EquipmentUnitController::class, 'index'])->name('index');
+                Route::get('{unit}/qr', [EquipmentUnitQrController::class, 'show'])->name('qr.show');
+                Route::get('{unit}/qr/unduh', [EquipmentUnitQrController::class, 'download'])->name('qr.download');
             });
+
+        Route::get('cetak-label-qr', [EquipmentUnitQrController::class, 'print'])
+            ->middleware('role:'.UserRole::OwnerManager->value.','.UserRole::WarehouseStaff->value)
+            ->name('equipment-units.qr.print');
 
         Route::prefix('log-inventaris')
             ->name('inventory-logs.')
