@@ -25,6 +25,7 @@ class InventoryLogController extends Controller
         Gate::authorize('viewAny', UnitEvent::class);
 
         $search = $request->string('search')->trim()->value();
+        $equipmentId = $request->integer('equipment_id');
         $direction = $request->string('direction')->trim()->value();
         $type = $request->string('type')->trim()->value();
         $period = $request->string('period')->trim()->value();
@@ -44,6 +45,36 @@ class InventoryLogController extends Controller
 
         if (! in_array($perPage, [10, 20, 30, 50], true)) {
             $perPage = 10;
+        }
+
+        $equipmentRecords = Equipment::query()
+            ->select(['id', 'name'])
+            ->orderBy('name')
+            ->get();
+
+        $equipmentOptions = $equipmentRecords
+            ->map(fn (Equipment $equipment): array => [
+                'value' => (string) $equipment->id,
+                'label' => $equipment->name,
+            ])
+            ->all();
+
+        if ($equipmentId > 0 && ! $equipmentRecords->contains('id', $equipmentId)) {
+            $archivedEquipment = Equipment::query()
+                ->withTrashed()
+                ->select(['id', 'name', 'deleted_at'])
+                ->find($equipmentId);
+
+            if ($archivedEquipment !== null) {
+                $equipmentOptions[] = [
+                    'value' => (string) $archivedEquipment->id,
+                    'label' => $archivedEquipment->deleted_at !== null
+                        ? "{$archivedEquipment->name} (Diarsipkan)"
+                        : $archivedEquipment->name,
+                ];
+            } else {
+                $equipmentId = 0;
+            }
         }
 
         $periodStart = match ($period) {
@@ -69,7 +100,7 @@ class InventoryLogController extends Controller
                 'equipmentUnit:id,equipment_id,unit_code,deleted_at',
                 'equipmentUnit.equipment' => fn (BelongsTo $query): BelongsTo => $query
                     ->withTrashed()
-                    ->select(['id', 'name', 'deleted_at']),
+                    ->select(['id', 'name', 'slug', 'deleted_at']),
                 'staff:id,name',
             ])
             ->when($search !== '', function (Builder $query) use ($search): void {
@@ -91,6 +122,13 @@ class InventoryLogController extends Controller
                         });
                 });
             })
+            ->when($equipmentId > 0, function (Builder $query) use ($equipmentId): void {
+                $query->whereHas('equipmentUnit', function (Builder $unitQuery) use ($equipmentId): void {
+                    $unitQuery
+                        ->withTrashed()
+                        ->where('equipment_id', $equipmentId);
+                });
+            })
             ->when($direction !== '', fn (Builder $query): Builder => $query->where('direction', $direction))
             ->when($type !== '', fn (Builder $query): Builder => $query->where('type', $type))
             ->when($periodStart !== null, fn (Builder $query): Builder => $query->where('created_at', '>=', $periodStart))
@@ -106,6 +144,7 @@ class InventoryLogController extends Controller
                 return [
                     'id' => $event->id,
                     'equipment_id' => $equipment->id,
+                    'equipment_slug' => $equipment->slug,
                     'equipment_name' => $equipment->name,
                     'equipment_archived' => $equipment->deleted_at !== null,
                     'equipment_unit_id' => $unit->id,
@@ -136,7 +175,6 @@ class InventoryLogController extends Controller
 
         $maintenanceUnitsCount = EquipmentUnit::query()
             ->whereHas('equipment')
-            ->where('is_active', true)
             ->where('status', EquipmentUnitStatus::Maintenance)
             ->count();
 
@@ -146,6 +184,7 @@ class InventoryLogController extends Controller
             'logs' => $logs,
             'filters' => [
                 'search' => $search,
+                'equipment_id' => $equipmentId > 0 ? (string) $equipmentId : '',
                 'direction' => $direction,
                 'type' => $type,
                 'period' => $period,
@@ -157,6 +196,7 @@ class InventoryLogController extends Controller
                 'month_out' => (int) ($eventStats->month_out ?? 0),
                 'maintenance_units' => $maintenanceUnitsCount,
             ],
+            'equipmentOptions' => $equipmentOptions,
             'directionOptions' => UnitEventDirection::options(),
             'typeOptions' => UnitEventType::options(),
             'canViewEquipment' => $canViewEquipment,

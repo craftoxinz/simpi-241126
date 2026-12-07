@@ -88,7 +88,6 @@ test('creating, updating, and soft-deleting a unit automatically records immutab
             'unit_code' => 'TENT-AUTO-01',
             'status' => EquipmentUnitStatus::Available->value,
             'unit_condition' => EquipmentUnitCondition::Good->value,
-            'is_active' => true,
             'notes' => 'Unit baru datang dari supplier',
         ])
         ->assertRedirect();
@@ -104,13 +103,12 @@ test('creating, updating, and soft-deleting a unit automatically records immutab
         'staff_id' => $staff->id,
     ]);
 
-    // Updating only condition logs condition_updated (neutral)
+    // Updating only condition logs condition_updated (audit)
     $this->actingAs($staff)
         ->put(route('equipment.units.update', [$equipment, $unit]), [
             'unit_code' => 'TENT-AUTO-01',
             'status' => EquipmentUnitStatus::Available->value,
             'unit_condition' => EquipmentUnitCondition::MinorDamage->value,
-            'is_active' => true,
             'notes' => 'Jahitan teras sedikit longgar',
         ])
         ->assertRedirect();
@@ -118,7 +116,7 @@ test('creating, updating, and soft-deleting a unit automatically records immutab
     $this->assertDatabaseHas('unit_events', [
         'equipment_unit_id' => $unit->id,
         'type' => UnitEventType::ConditionUpdated->value,
-        'direction' => UnitEventDirection::Neutral->value,
+        'direction' => UnitEventDirection::Audit->value,
         'unit_condition' => EquipmentUnitCondition::MinorDamage->value,
     ]);
 
@@ -128,7 +126,6 @@ test('creating, updating, and soft-deleting a unit automatically records immutab
             'unit_code' => 'TENT-AUTO-01',
             'status' => EquipmentUnitStatus::Maintenance->value,
             'unit_condition' => EquipmentUnitCondition::MinorDamage->value,
-            'is_active' => true,
             'notes' => 'Masuk jahit ulang',
         ])
         ->assertRedirect();
@@ -147,7 +144,6 @@ test('creating, updating, and soft-deleting a unit automatically records immutab
             'unit_code' => 'TENT-AUTO-01A',
             'status' => EquipmentUnitStatus::Maintenance->value,
             'unit_condition' => EquipmentUnitCondition::MinorDamage->value,
-            'is_active' => true,
             'notes' => 'Masuk jahit ulang',
         ])
         ->assertRedirect();
@@ -161,7 +157,6 @@ test('creating, updating, and soft-deleting a unit automatically records immutab
             'unit_code' => 'TENT-AUTO-01A',
             'status' => EquipmentUnitStatus::Available->value,
             'unit_condition' => EquipmentUnitCondition::Good->value,
-            'is_active' => true,
             'notes' => 'Selesai dijahit',
         ])
         ->assertRedirect();
@@ -170,6 +165,38 @@ test('creating, updating, and soft-deleting a unit automatically records immutab
         'equipment_unit_id' => $unit->id,
         'type' => UnitEventType::MaintenanceIn->value,
         'direction' => UnitEventDirection::In->value,
+    ]);
+
+    // Changing status to inactive via edit logs deactivated (status)
+    $this->actingAs($staff)
+        ->put(route('equipment.units.update', [$equipment, $unit]), [
+            'unit_code' => 'TENT-AUTO-01A',
+            'status' => EquipmentUnitStatus::Inactive->value,
+            'unit_condition' => EquipmentUnitCondition::MajorDamage->value,
+            'notes' => 'Disimpan di gudang afkir',
+        ])
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('unit_events', [
+        'equipment_unit_id' => $unit->id,
+        'type' => UnitEventType::Deactivated->value,
+        'direction' => UnitEventDirection::Status->value,
+    ]);
+
+    // Changing status back from inactive via edit logs reactivated (status)
+    $this->actingAs($staff)
+        ->put(route('equipment.units.update', [$equipment, $unit]), [
+            'unit_code' => 'TENT-AUTO-01A',
+            'status' => EquipmentUnitStatus::Available->value,
+            'unit_condition' => EquipmentUnitCondition::Good->value,
+            'notes' => 'Kembali siap sewa',
+        ])
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('unit_events', [
+        'equipment_unit_id' => $unit->id,
+        'type' => UnitEventType::Reactivated->value,
+        'direction' => UnitEventDirection::Status->value,
     ]);
 
     // Soft-deleting unit logs retired and keeps historical trail readable
@@ -186,14 +213,16 @@ test('creating, updating, and soft-deleting a unit automatically records immutab
     ]);
 
     $this->actingAs($staff)
-        ->get(route('equipment.show', $equipment))
+        ->get(route('inventory-logs.index', ['equipment_id' => $equipment->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('equipment/show')
-            ->where('unitStats.events_count', 5)
-            ->where('unitEvents.data.0.type', UnitEventType::Retired->value)
-            ->where('unitEvents.data.0.unit_code', 'TENT-AUTO-01A')
-            ->where('unitEvents.data.0.unit_archived', true)
+            ->component('inventory-logs/index')
+            ->where('filters.equipment_id', (string) $equipment->id)
+            ->where('logs.total', 7)
+            ->where('logs.data.0.type', UnitEventType::Retired->value)
+            ->where('logs.data.0.equipment_slug', $equipment->slug)
+            ->where('logs.data.0.unit_code', 'TENT-AUTO-01A')
+            ->where('logs.data.0.unit_archived', true)
         );
 });
 
@@ -204,7 +233,6 @@ test('quick warehouse movement actions update unit state, stock counts, and ledg
         'unit_code' => 'CARR-MOV-01',
         'status' => EquipmentUnitStatus::Available,
         'unit_condition' => EquipmentUnitCondition::Good,
-        'is_active' => true,
     ]);
 
     // 1. Send to maintenance
@@ -218,8 +246,7 @@ test('quick warehouse movement actions update unit state, stock counts, and ledg
 
     $unit->refresh();
     expect($unit->status)->toBe(EquipmentUnitStatus::Maintenance)
-        ->and($unit->unit_condition)->toBe(EquipmentUnitCondition::MinorDamage)
-        ->and($unit->is_active)->toBeTrue();
+        ->and($unit->unit_condition)->toBe(EquipmentUnitCondition::MinorDamage);
 
     // Unit in maintenance is excluded from available stock on Daftar Alat and tracked as maintenance on Unit Fisik
     $this->actingAs($staff)
@@ -227,7 +254,6 @@ test('quick warehouse movement actions update unit state, stock counts, and ledg
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('equipment.data.0.available_units_count', 0)
-            ->where('stats.with_available_stock', 0)
         );
 
     $this->actingAs($staff)
@@ -261,8 +287,7 @@ test('quick warehouse movement actions update unit state, stock counts, and ledg
         ->assertRedirect();
 
     $unit->refresh();
-    expect($unit->is_active)->toBeFalse()
-        ->and($unit->status)->toBe(EquipmentUnitStatus::Available)
+    expect($unit->status)->toBe(EquipmentUnitStatus::Inactive)
         ->and($unit->unit_condition)->toBe(EquipmentUnitCondition::MajorDamage);
 
     // 4. Reactivate unit
@@ -275,8 +300,7 @@ test('quick warehouse movement actions update unit state, stock counts, and ledg
         ->assertRedirect();
 
     $unit->refresh();
-    expect($unit->is_active)->toBeTrue()
-        ->and($unit->status)->toBe(EquipmentUnitStatus::Available)
+    expect($unit->status)->toBe(EquipmentUnitStatus::Available)
         ->and($unit->unit_condition)->toBe(EquipmentUnitCondition::Good);
 
     expect(UnitEvent::query()->where('equipment_unit_id', $unit->id)->count())->toBe(4);
@@ -288,9 +312,12 @@ test('movement state guards reject invalid transitions and block modifying rente
     $otherEquipment = Equipment::factory()->create();
 
     $rentedUnit = EquipmentUnit::factory()->for($equipment)->rented()->create();
+    $maintenanceUnit = EquipmentUnit::factory()->for($equipment)->create([
+        'status' => EquipmentUnitStatus::Maintenance,
+    ]);
+    $inactiveUnit = EquipmentUnit::factory()->for($equipment)->inactive()->create();
     $availableUnit = EquipmentUnit::factory()->for($equipment)->create([
         'status' => EquipmentUnitStatus::Available,
-        'is_active' => true,
     ]);
 
     // Rented unit cannot be sent to maintenance, deactivated, or soft-deleted
@@ -309,10 +336,37 @@ test('movement state guards reject invalid transitions and block modifying rente
         ->assertSessionHasErrors('type');
 
     $this->actingAs($staff)
+        ->put(route('equipment.units.update', [$equipment, $rentedUnit]), [
+            'unit_code' => $rentedUnit->unit_code,
+            'status' => EquipmentUnitStatus::Inactive->value,
+            'unit_condition' => EquipmentUnitCondition::Good->value,
+        ])
+        ->assertSessionHasErrors('status');
+
+    $this->actingAs($staff)
         ->delete(route('equipment.units.destroy', [$equipment, $rentedUnit]))
         ->assertSessionHasErrors('unit');
 
     $this->assertNotSoftDeleted('equipment_units', ['id' => $rentedUnit->id]);
+
+    // Unit currently in maintenance cannot be deleted until maintenance completes or unit is deactivated
+    $this->actingAs($staff)
+        ->delete(route('equipment.units.destroy', [$equipment, $maintenanceUnit]))
+        ->assertSessionHasErrors('unit');
+
+    $this->assertNotSoftDeleted('equipment_units', ['id' => $maintenanceUnit->id]);
+
+    // Inactive unit can be archived (soft-deleted) and logs retired event
+    $this->actingAs($staff)
+        ->delete(route('equipment.units.destroy', [$equipment, $inactiveUnit]))
+        ->assertRedirect();
+
+    $this->assertSoftDeleted('equipment_units', ['id' => $inactiveUnit->id]);
+    $this->assertDatabaseHas('unit_events', [
+        'equipment_unit_id' => $inactiveUnit->id,
+        'type' => UnitEventType::Retired->value,
+        'direction' => UnitEventDirection::Out->value,
+    ]);
 
     // Available unit cannot complete maintenance or be reactivated
     $this->actingAs($staff)
@@ -350,7 +404,7 @@ test('movement state guards reject invalid transitions and block modifying rente
         ->assertNotFound();
 });
 
-test('global inventory log and equipment history tab support filtering by search, direction, type, unit, and period', function () {
+test('global inventory log supports filtering by search, equipment, direction, type, and period', function () {
     $admin = User::factory()->create(['role' => UserRole::Admin]);
     $staff = User::factory()->create(['role' => UserRole::WarehouseStaff, 'name' => 'Budi Gudang']);
 
@@ -386,6 +440,7 @@ test('global inventory log and equipment history tab support filtering by search
     $this->actingAs($admin)
         ->get(route('inventory-logs.index', [
             'search' => 'TENT-FLT-01',
+            'equipment_id' => $tent->id,
             'direction' => UnitEventDirection::Out->value,
             'type' => UnitEventType::MaintenanceOut->value,
             'period' => '7d',
@@ -394,6 +449,8 @@ test('global inventory log and equipment history tab support filtering by search
         ->assertInertia(fn (Assert $page) => $page
             ->component('inventory-logs/index')
             ->where('canViewEquipment', true)
+            ->where('filters.equipment_id', (string) $tent->id)
+            ->has('equipmentOptions', 2)
             ->where('stats.total_events', 2)
             ->where('stats.maintenance_units', 1)
             ->has('logs.data', 1)
@@ -403,18 +460,29 @@ test('global inventory log and equipment history tab support filtering by search
         );
 
     $this->actingAs($admin)
-        ->get(route('equipment.show', [
-            $tent,
-            'event_unit_id' => $tentUnit->id,
-            'event_direction' => UnitEventDirection::Out->value,
-            'event_type' => UnitEventType::MaintenanceOut->value,
+        ->get(route('inventory-logs.index', [
+            'equipment_id' => $stove->id,
         ]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
+            ->component('inventory-logs/index')
+            ->where('filters.equipment_id', (string) $stove->id)
+            ->has('logs.data', 1)
+            ->where('logs.data.0.unit_code', 'STV-FLT-01')
+            ->where('logs.data.0.type', UnitEventType::StockIn->value)
+        );
+
+    $this->actingAs($admin)
+        ->get(route('equipment.show', $tent))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
             ->component('equipment/show')
-            ->where('unitStats.maintenance', 1)
-            ->where('unitStats.events_count', 1)
-            ->has('unitEvents.data', 1)
-            ->where('unitEvents.data.0.unit_code', 'TENT-FLT-01')
+            ->where('summary.total_units', 1)
+            ->where('summary.available_units', 0)
+            ->missing('summary.events_count')
+            ->missing('unitEvents')
+            ->missing('eventFilters')
+            ->missing('eventUnitOptions')
+            ->missing('eventTypeOptions')
         );
 });

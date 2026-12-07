@@ -59,6 +59,7 @@ import { index as inventoryLogsIndex } from '@/routes/inventory-logs';
 
 type Filters = {
     search: string;
+    equipment_id: string;
     direction: string;
     type: string;
     period: string;
@@ -76,6 +77,7 @@ type Props = {
     logs: PaginatedData<InventoryLogItem>;
     filters: Filters;
     stats: LogStats;
+    equipmentOptions: SelectOption[];
     directionOptions: SelectOption[];
     typeOptions: UnitEventTypeOption[];
     canViewEquipment: boolean;
@@ -93,27 +95,81 @@ export default function InventoryLogsIndex({
     logs,
     filters,
     stats,
+    equipmentOptions,
     directionOptions,
     typeOptions,
     canViewEquipment,
 }: Props) {
+    const normalizedEquipment = filters.equipment_id || 'all';
+    const normalizedDirection = filters.direction || 'all';
+    const normalizedType = filters.type || 'all';
+    const normalizedPeriod = filters.period || 'all';
+
     const [search, setSearch] = useState(filters.search);
-    const [direction, setDirection] = useState(filters.direction || 'all');
-    const [type, setType] = useState(filters.type || 'all');
-    const [period, setPeriod] = useState(filters.period || 'all');
+    const [previousSearch, setPreviousSearch] = useState(filters.search);
+    const [lastRequestedSearch, setLastRequestedSearch] = useState<
+        string | null
+    >(null);
+    const [equipmentFilter, setEquipmentFilter] = useState(normalizedEquipment);
+    const [previousEquipment, setPreviousEquipment] =
+        useState(normalizedEquipment);
+    const [direction, setDirection] = useState(normalizedDirection);
+    const [previousDirection, setPreviousDirection] =
+        useState(normalizedDirection);
+    const [type, setType] = useState(normalizedType);
+    const [previousType, setPreviousType] = useState(normalizedType);
+    const [period, setPeriod] = useState(normalizedPeriod);
+    const [previousPeriod, setPreviousPeriod] = useState(normalizedPeriod);
+
+    if (previousSearch !== filters.search) {
+        setPreviousSearch(filters.search);
+
+        if (filters.search === lastRequestedSearch) {
+            setLastRequestedSearch(null);
+        } else {
+            setLastRequestedSearch(null);
+            setSearch(filters.search);
+        }
+    }
+
+    if (previousEquipment !== normalizedEquipment) {
+        setPreviousEquipment(normalizedEquipment);
+        setEquipmentFilter(normalizedEquipment);
+    }
+
+    if (previousDirection !== normalizedDirection) {
+        setPreviousDirection(normalizedDirection);
+        setDirection(normalizedDirection);
+    }
+
+    if (previousType !== normalizedType) {
+        setPreviousType(normalizedType);
+        setType(normalizedType);
+    }
+
+    if (previousPeriod !== normalizedPeriod) {
+        setPreviousPeriod(normalizedPeriod);
+        setPeriod(normalizedPeriod);
+    }
 
     const applyFilters = (next: {
         search: string;
+        equipmentId: string;
         direction: string;
         type: string;
         period: string;
         perPage?: number;
     }) => {
+        const trimmedSearch = next.search.trim();
         const query: Record<string, string | number> = {};
         const perPage = next.perPage ?? logs.per_page;
 
-        if (next.search.trim() !== '') {
-            query.search = next.search.trim();
+        if (trimmedSearch !== '') {
+            query.search = trimmedSearch;
+        }
+
+        if (next.equipmentId !== 'all') {
+            query.equipment_id = next.equipmentId;
         }
 
         if (next.direction !== 'all') {
@@ -130,6 +186,10 @@ export default function InventoryLogsIndex({
 
         if (perPage !== 10) {
             query.per_page = perPage;
+        }
+
+        if (trimmedSearch !== filters.search) {
+            setLastRequestedSearch(trimmedSearch);
         }
 
         router.get(
@@ -150,6 +210,7 @@ export default function InventoryLogsIndex({
 
         applyFilters({
             search: nextSearch,
+            equipmentId: equipmentFilter,
             direction,
             type,
             period,
@@ -168,11 +229,25 @@ export default function InventoryLogsIndex({
         if (filters.search !== '') {
             applyFilters({
                 search: '',
+                equipmentId: equipmentFilter,
                 direction,
                 type,
                 period,
             });
         }
+    };
+
+    const handleEquipmentChange = (value: string | null) => {
+        debouncedSearch.cancel();
+        const nextEquipment = value ?? 'all';
+        setEquipmentFilter(nextEquipment);
+        applyFilters({
+            search,
+            equipmentId: nextEquipment,
+            direction,
+            type,
+            period,
+        });
     };
 
     const handleDirectionChange = (value: string | null) => {
@@ -181,6 +256,7 @@ export default function InventoryLogsIndex({
         setDirection(nextDirection);
         applyFilters({
             search,
+            equipmentId: equipmentFilter,
             direction: nextDirection,
             type,
             period,
@@ -193,6 +269,7 @@ export default function InventoryLogsIndex({
         setType(nextType);
         applyFilters({
             search,
+            equipmentId: equipmentFilter,
             direction,
             type: nextType,
             period,
@@ -205,6 +282,7 @@ export default function InventoryLogsIndex({
         setPeriod(nextPeriod);
         applyFilters({
             search,
+            equipmentId: equipmentFilter,
             direction,
             type,
             period: nextPeriod,
@@ -215,6 +293,7 @@ export default function InventoryLogsIndex({
         debouncedSearch.cancel();
         applyFilters({
             search,
+            equipmentId: equipmentFilter,
             direction,
             type,
             period,
@@ -225,6 +304,7 @@ export default function InventoryLogsIndex({
     const handleResetFilters = () => {
         debouncedSearch.cancel();
         setSearch('');
+        setEquipmentFilter('all');
         setDirection('all');
         setType('all');
         setPeriod('all');
@@ -257,8 +337,13 @@ export default function InventoryLogsIndex({
         );
     };
 
+    const equipmentFilterItems = [
+        { label: 'Semua Alat', value: 'all' },
+        ...equipmentOptions,
+    ];
+
     const directionFilterItems = [
-        { label: 'Semua Arah', value: 'all' },
+        { label: 'Semua Kelompok', value: 'all' },
         ...directionOptions,
     ];
 
@@ -272,6 +357,7 @@ export default function InventoryLogsIndex({
 
     const hasActiveFilters =
         search.trim() !== '' ||
+        equipmentFilter !== 'all' ||
         direction !== 'all' ||
         type !== 'all' ||
         period !== 'all';
@@ -305,7 +391,7 @@ export default function InventoryLogsIndex({
                                 : 'Belum ada aktivitas bulan ini'
                         }
                         highlightIcon={ArrowLeftRight}
-                        description="Seluruh catatan keluar-masuk & audit"
+                        description="Seluruh catatan keluar-masuk, status & audit"
                     />
 
                     <StatCard
@@ -327,7 +413,7 @@ export default function InventoryLogsIndex({
                             label: 'Bulan ini',
                             icon: ArrowUpRight,
                         }}
-                        highlight="Servis, nonaktif, arsip & sewa"
+                        highlight="Servis, arsip & sewa"
                         highlightIcon={ArrowUpRight}
                         description="Pergerakan unit keluar dari stok tersedia"
                     />
@@ -358,7 +444,7 @@ export default function InventoryLogsIndex({
                 </StatCardGrid>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                    <div className="relative flex-1 sm:max-w-sm">
+                    <div className="relative flex-1 sm:max-w-xs">
                         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
                             value={search}
@@ -382,13 +468,38 @@ export default function InventoryLogsIndex({
                     </div>
 
                     <Select
+                        items={equipmentFilterItems}
+                        value={equipmentFilter}
+                        onValueChange={handleEquipmentChange}
+                    >
+                        <SelectTrigger
+                            className="w-full sm:w-52"
+                            aria-label="Filter jenis alat"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                            <SelectGroup>
+                                {equipmentFilterItems.map((item) => (
+                                    <SelectItem
+                                        key={item.value}
+                                        value={item.value}
+                                    >
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+
+                    <Select
                         items={directionFilterItems}
                         value={direction}
                         onValueChange={handleDirectionChange}
                     >
                         <SelectTrigger
-                            className="w-full sm:w-40"
-                            aria-label="Filter arah pergerakan"
+                            className="w-full sm:w-44"
+                            aria-label="Filter kelompok aktivitas"
                         >
                             <SelectValue />
                         </SelectTrigger>
@@ -535,7 +646,7 @@ export default function InventoryLogsIndex({
                                                 !log.equipment_archived ? (
                                                     <Link
                                                         href={EquipmentController.show(
-                                                            log.equipment_id,
+                                                            log.equipment_slug,
                                                         )}
                                                         prefetch
                                                         className="font-medium hover:underline"
@@ -571,6 +682,9 @@ export default function InventoryLogsIndex({
                                         <TableCell className="px-4 py-3.5">
                                             <UnitEventBadge
                                                 direction={log.direction}
+                                                directionLabel={
+                                                    log.direction_label
+                                                }
                                                 label={log.type_label}
                                             />
                                         </TableCell>
