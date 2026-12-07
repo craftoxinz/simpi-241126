@@ -1,4 +1,4 @@
-import { Head, Link, router, setLayoutProps, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Boxes,
     CheckCircle2,
@@ -16,7 +16,7 @@ import {
     Wrench,
     X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import EquipmentController from '@/actions/App/Http/Controllers/EquipmentController';
 import EquipmentUnitController from '@/actions/App/Http/Controllers/EquipmentUnitController';
 import InventoryLogController from '@/actions/App/Http/Controllers/InventoryLogController';
@@ -92,6 +92,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { toast } from '@/components/ui/toast';
 import { useDebouncedCallback } from '@/hooks/use-debounced-callback';
 import { resolveCategoryIcon } from '@/lib/category-icons';
 import { formatRupiah } from '@/lib/format';
@@ -221,24 +222,6 @@ export default function EquipmentShow({
         unitFilters.unit_search !== '' ||
         unitFilters.unit_status !== '' ||
         unitFilters.unit_condition !== '';
-
-    useEffect(() => {
-        setLayoutProps({
-            breadcrumbs: [
-                {
-                    title: 'Inventaris',
-                },
-                {
-                    title: 'Daftar Alat',
-                    href: equipmentIndex(),
-                },
-                {
-                    title: equipment.name,
-                    href: equipmentShow(equipment.slug),
-                },
-            ],
-        });
-    }, [equipment.name, equipment.slug]);
 
     const handleTabChange = (nextTab: string) => {
         const resolvedTab: EquipmentShowTab =
@@ -399,6 +382,19 @@ export default function EquipmentShow({
                 only: ['units', 'summary'],
                 preserveScroll: true,
                 onSuccess: () => {
+                    setDeleteUnitTarget(null);
+                },
+                onError: (errors) => {
+                    const message = Object.values(errors)[0];
+
+                    if (message) {
+                        toast.add({
+                            type: 'error',
+                            title: message,
+                            priority: 'high',
+                        });
+                    }
+
                     setDeleteUnitTarget(null);
                 },
                 onFinish: () => {
@@ -1042,7 +1038,7 @@ export default function EquipmentShow({
     );
 }
 
-EquipmentShow.layout = {
+EquipmentShow.layout = (props: Props) => ({
     breadcrumbs: [
         {
             title: 'Inventaris',
@@ -1051,5 +1047,9 @@ EquipmentShow.layout = {
             title: 'Daftar Alat',
             href: equipmentIndex(),
         },
+        {
+            title: props.equipment.name,
+            href: equipmentShow(props.equipment.slug),
+        },
     ],
-};
+});

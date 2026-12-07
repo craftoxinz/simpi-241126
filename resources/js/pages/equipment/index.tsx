@@ -611,13 +611,11 @@ export default function EquipmentIndex({
                                                             tersedia
                                                         </span>
                                                         <span className="text-xs text-muted-foreground tabular-nums">
+                                                            dari{' '}
                                                             {item.units_count.toLocaleString(
                                                                 'id-ID',
                                                             )}{' '}
-                                                            total unit
-                                                            {item.rented_units_count >
-                                                                0 &&
-                                                                ` · ${item.rented_units_count.toLocaleString('id-ID')} disewa`}
+                                                            unit
                                                         </span>
                                                     </Link>
                                                 )}
