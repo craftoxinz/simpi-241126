@@ -6,6 +6,7 @@ use App\Http\Requests\Equipment\ReorderEquipmentPhotosRequest;
 use App\Http\Requests\Equipment\StoreEquipmentPhotoRequest;
 use App\Models\Equipment;
 use App\Models\EquipmentPhoto;
+use App\Services\EquipmentPhotoStorageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,10 @@ use Inertia\Inertia;
 
 class EquipmentPhotoController extends Controller
 {
+    public function __construct(
+        protected EquipmentPhotoStorageService $photoStorage,
+    ) {}
+
     /**
      * Upload one or more photos for the specified equipment item.
      */
@@ -23,21 +28,15 @@ class EquipmentPhotoController extends Controller
         /** @var list<UploadedFile> $files */
         $files = $request->file('photos', []);
 
-        /** @var list<string> $storedPaths */
-        $storedPaths = [];
+        /** @var list<array{path: string, original_name: string, file_size: int|null}> $storedFiles */
+        $storedFiles = [];
 
         try {
             foreach ($files as $file) {
-                $path = $file->store("equipment-photos/{$equipment->id}", 'public');
-
-                if (! is_string($path)) {
-                    throw new \RuntimeException('Failed to store uploaded equipment photo.');
-                }
-
-                $storedPaths[] = $path;
+                $storedFiles[] = $this->photoStorage->store($file, $equipment->id);
             }
 
-            DB::transaction(function () use ($equipment, $storedPaths): void {
+            DB::transaction(function () use ($equipment, $storedFiles): void {
                 $lockedEquipment = Equipment::query()
                     ->lockForUpdate()
                     ->findOrFail($equipment->id);
@@ -57,10 +56,12 @@ class EquipmentPhotoController extends Controller
 
                 $rows = [];
 
-                foreach ($storedPaths as $index => $path) {
+                foreach ($storedFiles as $index => $storedFile) {
                     $rows[] = [
                         'equipment_id' => $lockedEquipment->id,
-                        'path' => $path,
+                        'path' => $storedFile['path'],
+                        'original_name' => $storedFile['original_name'],
+                        'file_size' => $storedFile['file_size'],
                         'sort_order' => $nextSortOrder + $index,
                         'is_primary' => ! $hasPrimary && $index === 0,
                         'created_at' => $now,
@@ -71,8 +72,8 @@ class EquipmentPhotoController extends Controller
                 EquipmentPhoto::query()->insert($rows);
             });
         } catch (\Throwable $exception) {
-            if ($storedPaths !== []) {
-                Storage::disk('public')->delete($storedPaths);
+            if ($storedFiles !== []) {
+                Storage::disk('public')->delete(array_column($storedFiles, 'path'));
             }
 
             throw $exception;

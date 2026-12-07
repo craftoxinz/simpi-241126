@@ -4,7 +4,9 @@ import { useState } from 'react';
 import EquipmentUnitController from '@/actions/App/Http/Controllers/EquipmentUnitController';
 import type {
     EquipmentUnitItem,
+    EquipmentUnitSelectOption,
     SelectOption,
+    UnitCodeSuggestion,
 } from '@/components/equipment/types';
 import { FormLabel } from '@/components/form-label';
 import InputError from '@/components/input-error';
@@ -36,7 +38,8 @@ type Props = {
     onOpenChange: (open: boolean) => void;
     equipmentId?: number | null;
     defaultEquipmentId?: number | null;
-    equipmentOptions?: SelectOption[];
+    equipmentOptions?: EquipmentUnitSelectOption[];
+    unitCodeSuggestion?: UnitCodeSuggestion | null;
     unit: EquipmentUnitItem | null;
     statusOptions: SelectOption[];
     conditionOptions: SelectOption[];
@@ -47,7 +50,8 @@ type Props = {
 type FormBodyProps = {
     equipmentId: number | null;
     defaultEquipmentId: number | null;
-    equipmentOptions: SelectOption[];
+    equipmentOptions: EquipmentUnitSelectOption[];
+    unitCodeSuggestion: UnitCodeSuggestion | null;
     unit: EquipmentUnitItem | null;
     statusOptions: SelectOption[];
     conditionOptions: SelectOption[];
@@ -61,6 +65,7 @@ function EquipmentUnitFormBody({
     equipmentId,
     defaultEquipmentId,
     equipmentOptions,
+    unitCodeSuggestion,
     unit,
     statusOptions,
     conditionOptions,
@@ -77,16 +82,53 @@ function EquipmentUnitFormBody({
     const defaultStatus = statusOptions[0]?.value ?? 'available';
     const defaultCondition = conditionOptions[0]?.value ?? 'good';
 
+    const resolveSuggestion = (
+        equipmentValue: string,
+    ): UnitCodeSuggestion | null => {
+        if (isEditing) {
+            return null;
+        }
+
+        if (targetEquipmentIdProp !== null) {
+            return unitCodeSuggestion;
+        }
+
+        if (equipmentValue === '') {
+            return null;
+        }
+
+        const matched = equipmentOptions.find(
+            (option) => option.value === equipmentValue,
+        );
+
+        if (!matched) {
+            return null;
+        }
+
+        return {
+            suggested_unit_code: matched.suggested_unit_code,
+            latest_unit_code: matched.latest_unit_code,
+        };
+    };
+
     const initialEquipmentId = targetEquipmentIdProp ?? defaultEquipmentId;
+    const initialSelectedEquipmentId =
+        initialEquipmentId !== null ? String(initialEquipmentId) : '';
     const [selectedEquipmentId, setSelectedEquipmentId] = useState<string>(
-        initialEquipmentId !== null ? String(initialEquipmentId) : '',
+        initialSelectedEquipmentId,
     );
     const [equipmentError, setEquipmentError] = useState<string | undefined>(
         undefined,
     );
+    const [hasCustomUnitCode, setHasCustomUnitCode] = useState(false);
+
+    const initialSuggestion = resolveSuggestion(initialSelectedEquipmentId);
 
     const form = useForm({
-        unit_code: targetUnit?.unit_code ?? '',
+        unit_code:
+            targetUnit?.unit_code ??
+            initialSuggestion?.suggested_unit_code ??
+            '',
         status: (targetUnit?.status ?? defaultStatus) as string,
         unit_condition: (targetUnit?.unit_condition ??
             defaultCondition) as string,
@@ -97,6 +139,47 @@ function EquipmentUnitFormBody({
                 : '',
         notes: targetUnit?.notes ?? '',
     });
+
+    const activeSuggestion = resolveSuggestion(selectedEquipmentId);
+    const suggestedUnitCode = activeSuggestion?.suggested_unit_code ?? null;
+    const latestUnitCode = activeSuggestion?.latest_unit_code ?? null;
+    const isUsingSuggestedCode =
+        !isEditing &&
+        suggestedUnitCode !== null &&
+        form.data.unit_code === suggestedUnitCode;
+    const canApplySuggestion =
+        !isEditing &&
+        suggestedUnitCode !== null &&
+        form.data.unit_code !== suggestedUnitCode;
+
+    const handleEquipmentChange = (value: string | null) => {
+        const nextEquipmentId = value ?? '';
+        setSelectedEquipmentId(nextEquipmentId);
+        setEquipmentError(undefined);
+
+        if (isEditing) {
+            return;
+        }
+
+        const nextSuggestion = resolveSuggestion(nextEquipmentId);
+        const nextCode = nextSuggestion?.suggested_unit_code ?? '';
+
+        if (!hasCustomUnitCode || form.data.unit_code.trim() === '') {
+            form.setData('unit_code', nextCode);
+            form.clearErrors('unit_code');
+            setHasCustomUnitCode(false);
+        }
+    };
+
+    const handleApplySuggestion = () => {
+        if (!suggestedUnitCode) {
+            return;
+        }
+
+        form.setData('unit_code', suggestedUnitCode);
+        form.clearErrors('unit_code');
+        setHasCustomUnitCode(false);
+    };
 
     const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -177,10 +260,7 @@ function EquipmentUnitFormBody({
                             <Select
                                 items={equipmentOptions}
                                 value={selectedEquipmentId || null}
-                                onValueChange={(value) => {
-                                    setSelectedEquipmentId(value ?? '');
-                                    setEquipmentError(undefined);
-                                }}
+                                onValueChange={handleEquipmentChange}
                                 disabled={
                                     form.processing ||
                                     equipmentOptions.length === 0
@@ -217,19 +297,38 @@ function EquipmentUnitFormBody({
                     )}
 
                     <div className="flex flex-col gap-2">
-                        <FormLabel htmlFor="unit-code" required>
-                            Kode unit
-                        </FormLabel>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <FormLabel htmlFor="unit-code" required>
+                                Kode unit
+                            </FormLabel>
+                            {canApplySuggestion && (
+                                <button
+                                    type="button"
+                                    onClick={handleApplySuggestion}
+                                    disabled={form.processing}
+                                    className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+                                >
+                                    Gunakan saran:{' '}
+                                    <span className="font-mono text-foreground">
+                                        {suggestedUnitCode}
+                                    </span>
+                                </button>
+                            )}
+                        </div>
                         <Input
                             id="unit-code"
                             name="unit_code"
                             value={form.data.unit_code}
-                            onChange={(event) =>
-                                form.setData(
-                                    'unit_code',
-                                    event.target.value.toUpperCase(),
-                                )
-                            }
+                            onChange={(event) => {
+                                const nextValue =
+                                    event.target.value.toUpperCase();
+
+                                form.setData('unit_code', nextValue);
+                                setHasCustomUnitCode(
+                                    nextValue !== '' &&
+                                        nextValue !== (suggestedUnitCode ?? ''),
+                                );
+                            }}
                             placeholder="Contoh: TENT-EGR-001"
                             maxLength={50}
                             className="font-mono text-sm uppercase"
@@ -239,8 +338,17 @@ function EquipmentUnitFormBody({
                             autoFocus={!needsEquipmentSelection}
                         />
                         <p className="text-xs text-muted-foreground">
-                            Kode unik yang stabil untuk pencarian manual dan
-                            label QR-Code (huruf kapital, angka, tanda hubung).
+                            {isUsingSuggestedCode && latestUnitCode ? (
+                                <>
+                                    Diisi otomatis dari kode terakhir{' '}
+                                    <span className="font-mono font-medium text-foreground">
+                                        {latestUnitCode}
+                                    </span>
+                                    . Tetap dapat diubah sesuai kebutuhan.
+                                </>
+                            ) : (
+                                'Kode unik yang stabil untuk pencarian manual dan label QR-Code (huruf kapital, angka, tanda hubung).'
+                            )}
                         </p>
                         <InputError message={form.errors.unit_code} />
                     </div>
@@ -415,6 +523,7 @@ export function EquipmentUnitFormSheet({
     equipmentId = null,
     defaultEquipmentId = null,
     equipmentOptions = [],
+    unitCodeSuggestion = null,
     unit,
     statusOptions,
     conditionOptions,
@@ -452,6 +561,7 @@ export function EquipmentUnitFormSheet({
                     equipmentId={equipmentId}
                     defaultEquipmentId={defaultEquipmentId}
                     equipmentOptions={equipmentOptions}
+                    unitCodeSuggestion={unitCodeSuggestion}
                     unit={unit}
                     statusOptions={statusOptions}
                     conditionOptions={conditionOptions}

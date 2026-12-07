@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Storage;
  * @property int $id
  * @property int $equipment_id
  * @property string $path
+ * @property string|null $original_name
+ * @property int|null $file_size
  * @property int $sort_order
  * @property bool $is_primary
  * @property Carbon|null $created_at
@@ -23,6 +25,8 @@ use Illuminate\Support\Facades\Storage;
 #[Fillable([
     'equipment_id',
     'path',
+    'original_name',
+    'file_size',
     'sort_order',
     'is_primary',
 ])]
@@ -49,6 +53,7 @@ class EquipmentPhoto extends Model
     protected function casts(): array
     {
         return [
+            'file_size' => 'integer',
             'sort_order' => 'integer',
             'is_primary' => 'boolean',
         ];
@@ -78,5 +83,25 @@ class EquipmentPhoto extends Model
     public function url(): string
     {
         return Storage::disk('public')->url($this->path);
+    }
+
+    /**
+     * Get the uppercase file extension label for display in attachment metadata.
+     */
+    public function fileExtension(): string
+    {
+        $extension = strtolower(pathinfo($this->path, PATHINFO_EXTENSION));
+
+        if ($extension === '' && is_string($this->original_name) && $this->original_name !== '') {
+            $extension = strtolower(pathinfo($this->original_name, PATHINFO_EXTENSION));
+        }
+
+        return match ($extension) {
+            'jpeg', 'jpg' => 'JPG',
+            'png' => 'PNG',
+            'webp' => 'WEBP',
+            '' => 'IMG',
+            default => strtoupper($extension),
+        };
     }
 }

@@ -1,10 +1,13 @@
 import { router, useForm } from '@inertiajs/react';
 import { cn } from 'cn';
 import {
+    AlertCircle,
     ArrowLeft,
     ArrowRight,
+    Eye,
     ImagePlus,
     Images,
+    MoreHorizontal,
     Star,
     Trash2,
     Upload,
@@ -25,16 +28,41 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+    Attachment,
+    AttachmentAction,
+    AttachmentActions,
+    AttachmentContent,
+    AttachmentDescription,
+    AttachmentMedia,
+    AttachmentTitle,
+    AttachmentTrigger,
+} from '@/components/ui/attachment';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
     CardContent,
     CardDescription,
-    CardFooter,
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
     Empty,
     EmptyContent,
@@ -47,11 +75,23 @@ import { Spinner } from '@/components/ui/spinner';
 import equipmentPlaceholder from '../../../images/equipment-placeholder.svg';
 
 const photoReloadProps = ['equipment', 'photos'];
+const maxPhotoSizeBytes = 4 * 1024 * 1024;
 const acceptedPhotoMimeTypes = new Set([
     'image/jpeg',
     'image/png',
     'image/webp',
 ]);
+const acceptedPhotoExtensions = new Set(['jpg', 'jpeg', 'png', 'webp']);
+
+function isAcceptedPhotoFile(file: File): boolean {
+    if (file.type !== '') {
+        return acceptedPhotoMimeTypes.has(file.type);
+    }
+
+    const extension = file.name.split('.').pop()?.toLowerCase();
+
+    return extension !== undefined && acceptedPhotoExtensions.has(extension);
+}
 
 type Props = {
     equipmentId: number;
@@ -64,81 +104,70 @@ type StagedFile = {
     previewUrl: string;
 };
 
-function StagedPhotoTile({
-    item,
-    disabled,
-    onRemove,
-}: {
-    item: StagedFile;
-    disabled: boolean;
-    onRemove: () => void;
-}) {
+function formatFileSize(bytes: number): string {
+    if (bytes < 1024) {
+        return `${bytes} B`;
+    }
+
+    if (bytes < 1024 * 1024) {
+        return `${Math.round(bytes / 1024)} KB`;
+    }
+
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function getFileExtension(file: File): string {
+    const ext = file.name.split('.').pop()?.toLowerCase();
+
+    if (ext === 'jpeg' || ext === 'jpg' || file.type === 'image/jpeg') {
+        return 'JPG';
+    }
+
+    if (ext === 'png' || file.type === 'image/png') {
+        return 'PNG';
+    }
+
+    if (ext === 'webp' || file.type === 'image/webp') {
+        return 'WEBP';
+    }
+
+    return ext ? ext.toUpperCase() : 'IMG';
+}
+
+function formatPhotoMeta(photo: EquipmentPhotoItem, index: number): string {
+    const parts = [`#${index + 1}`, photo.file_extension];
+
+    if (photo.file_size !== null && photo.file_size > 0) {
+        parts.push(formatFileSize(photo.file_size));
+    }
+
+    return parts.join(' · ');
+}
+
+function StagedThumbnail({ src, alt }: { src: string; alt: string }) {
     const [loaded, setLoaded] = useState(false);
-    const mountedRef = useRef(true);
-
-    useEffect(() => {
-        mountedRef.current = true;
-
-        return () => {
-            mountedRef.current = false;
-        };
-    }, []);
-
-    const markLoaded = () => {
-        if (mountedRef.current) {
-            setLoaded(true);
-        }
-    };
 
     return (
-        <div className="group relative aspect-4/3 overflow-hidden rounded-md border bg-muted">
+        <>
             <img
-                src={item.previewUrl}
-                alt={item.file.name}
-                onLoad={(event) => {
-                    const image = event.currentTarget;
-
-                    if (typeof image.decode === 'function') {
-                        image
-                            .decode()
-                            .catch(() => {})
-                            .finally(markLoaded);
-
-                        return;
-                    }
-
-                    markLoaded();
-                }}
-                onError={markLoaded}
+                src={src}
+                alt={alt}
+                onLoad={() => setLoaded(true)}
+                onError={() => setLoaded(true)}
                 className={cn(
-                    'size-full object-cover transition-all duration-300',
-                    !loaded && 'scale-105 blur-sm brightness-75',
+                    'size-full object-cover transition-opacity duration-200',
+                    !loaded && 'opacity-0',
                 )}
             />
-
-            <div
-                aria-hidden={loaded}
-                className={cn(
-                    'absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/45 text-white backdrop-blur-[2px] transition-opacity duration-300',
-                    loaded ? 'pointer-events-none opacity-0' : 'opacity-100',
-                )}
-            >
-                <Spinner className="size-6 text-white" />
-                <span className="text-xs font-medium">Memuat...</span>
-            </div>
-
-            {loaded && (
-                <button
-                    type="button"
-                    onClick={onRemove}
-                    disabled={disabled}
-                    className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-background/90 text-foreground shadow-xs hover:bg-background disabled:pointer-events-none disabled:opacity-50"
-                    aria-label={`Hapus ${item.file.name} dari antrean`}
+            {!loaded && (
+                <div
+                    aria-hidden
+                    className="absolute inset-0 flex items-center justify-center bg-muted"
                 >
-                    <X className="size-3.5" />
-                </button>
+                    <Spinner />
+                </div>
             )}
-        </div>
+        </>
     );
 }
 
@@ -180,7 +209,7 @@ function GalleryPhotoImage({ src, alt }: { src: string; alt: string }) {
                     loaded ? 'pointer-events-none opacity-0' : 'opacity-100',
                 )}
             >
-                <Spinner className="size-6 text-white" />
+                <Spinner className="text-white" />
             </div>
         </>
     );
@@ -198,6 +227,11 @@ export function EquipmentPhotoGallery({
     const [isDragging, setIsDragging] = useState(false);
     const [busyPhotoId, setBusyPhotoId] = useState<number | null>(null);
     const [reordering, setReordering] = useState(false);
+    const [previewPhoto, setPreviewPhoto] = useState<EquipmentPhotoItem | null>(
+        null,
+    );
+    const [lastPreviewPhoto, setLastPreviewPhoto] =
+        useState<EquipmentPhotoItem | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<EquipmentPhotoItem | null>(
         null,
     );
@@ -209,13 +243,22 @@ export function EquipmentPhotoGallery({
         photos: [],
     });
 
+    if (previewPhoto !== null && previewPhoto !== lastPreviewPhoto) {
+        setLastPreviewPhoto(previewPhoto);
+    }
+
     if (deleteTarget !== null && deleteTarget !== lastDeleteTarget) {
         setLastDeleteTarget(deleteTarget);
     }
 
+    const displayPreviewPhoto = previewPhoto ?? lastPreviewPhoto;
     const displayDeleteTarget = deleteTarget ?? lastDeleteTarget;
     const isBusy =
         form.processing || busyPhotoId !== null || reordering || deleting;
+    const uploadPercentage =
+        form.progress?.percentage !== undefined
+            ? Math.round(form.progress.percentage)
+            : null;
 
     useEffect(() => {
         stagedFilesRef.current = stagedFiles;
@@ -229,20 +272,44 @@ export function EquipmentPhotoGallery({
         };
     }, []);
 
-    const stageFiles = (files: File[], rejectedTypeCount = 0) => {
+    const stageFiles = (files: File[]) => {
         if (form.processing) {
             return;
         }
 
+        const validFiles: File[] = [];
+        let rejectedTypeCount = 0;
+        let rejectedSizeCount = 0;
+
+        for (const file of files) {
+            if (!isAcceptedPhotoFile(file)) {
+                rejectedTypeCount += 1;
+                continue;
+            }
+
+            if (file.size > maxPhotoSizeBytes) {
+                rejectedSizeCount += 1;
+                continue;
+            }
+
+            validFiles.push(file);
+        }
+
         const remainingSlots = Math.max(0, 10 - stagedFiles.length);
-        const accepted = files.slice(0, remainingSlots);
-        const overflowCount = Math.max(0, files.length - accepted.length);
+        const accepted = validFiles.slice(0, remainingSlots);
+        const overflowCount = Math.max(0, validFiles.length - accepted.length);
 
         const notices: string[] = [];
 
         if (rejectedTypeCount > 0) {
             notices.push(
                 `${rejectedTypeCount} berkas dilewati karena bukan format JPG, PNG, atau WebP.`,
+            );
+        }
+
+        if (rejectedSizeCount > 0) {
+            notices.push(
+                `${rejectedSizeCount} berkas dilewati karena ukurannya melebihi 4 MB.`,
             );
         }
 
@@ -324,12 +391,7 @@ export function EquipmentPhotoGallery({
             return;
         }
 
-        const dropped = allDropped.filter(
-            (file) => file.type === '' || acceptedPhotoMimeTypes.has(file.type),
-        );
-        const rejectedTypeCount = allDropped.length - dropped.length;
-
-        stageFiles(dropped, rejectedTypeCount);
+        stageFiles(allDropped);
     };
 
     const handleRemoveStaged = (index: number) => {
@@ -394,6 +456,11 @@ export function EquipmentPhotoGallery({
             {
                 only: photoReloadProps,
                 preserveScroll: true,
+                onSuccess: () => {
+                    if (previewPhoto?.id === photo.id) {
+                        setPreviewPhoto({ ...photo, is_primary: true });
+                    }
+                },
                 onFinish: () => setBusyPhotoId(null),
             },
         );
@@ -433,17 +500,23 @@ export function EquipmentPhotoGallery({
             return;
         }
 
+        const deletedId = deleteTarget.id;
+
         setDeleting(true);
         router.delete(
             EquipmentPhotoController.destroy.url({
                 equipment: equipmentId,
-                photo: deleteTarget.id,
+                photo: deletedId,
             }),
             {
                 only: photoReloadProps,
                 preserveScroll: true,
                 onSuccess: () => {
                     setDeleteTarget(null);
+
+                    if (previewPhoto?.id === deletedId) {
+                        setPreviewPhoto(null);
+                    }
                 },
                 onFinish: () => {
                     setDeleting(false);
@@ -452,9 +525,12 @@ export function EquipmentPhotoGallery({
         );
     };
 
-    const firstFileError = Object.entries(form.errors).find(([key]) =>
-        key.startsWith('photos'),
-    )?.[1];
+    const formErrors = form.errors as Record<string, string | undefined>;
+    const generalPhotoError = formErrors.photos;
+    const previewIndex = displayPreviewPhoto
+        ? photos.findIndex((photo) => photo.id === displayPreviewPhoto.id)
+        : -1;
+
     return (
         <div className="flex flex-col gap-6">
             <Card>
@@ -525,8 +601,8 @@ export function EquipmentPhotoGallery({
                             </EmptyContent>
                         </Empty>
 
-                        {firstFileError && (
-                            <InputError message={firstFileError} />
+                        {generalPhotoError && (
+                            <InputError message={generalPhotoError} />
                         )}
 
                         {selectionNotice && (
@@ -539,10 +615,12 @@ export function EquipmentPhotoGallery({
                         )}
 
                         {stagedFiles.length > 0 && (
-                            <div className="flex flex-col gap-3 rounded-lg border p-4">
+                            <div className="flex flex-col gap-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <p className="text-sm font-medium">
-                                        {stagedFiles.length} foto siap diunggah
+                                        {form.processing
+                                            ? `Mengunggah ${stagedFiles.length} foto...`
+                                            : `${stagedFiles.length} foto siap diunggah`}
                                     </p>
                                     <Button
                                         type="button"
@@ -555,17 +633,87 @@ export function EquipmentPhotoGallery({
                                     </Button>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5">
-                                    {stagedFiles.map((item, index) => (
-                                        <StagedPhotoTile
-                                            key={item.previewUrl}
-                                            item={item}
-                                            disabled={form.processing}
-                                            onRemove={() =>
-                                                handleRemoveStaged(index)
-                                            }
-                                        />
-                                    ))}
+                                <div className="flex flex-wrap gap-3">
+                                    {stagedFiles.map((item, index) => {
+                                        const itemError =
+                                            formErrors[`photos.${index}`];
+                                        const attachmentState = form.processing
+                                            ? 'uploading'
+                                            : itemError
+                                              ? 'error'
+                                              : 'done';
+
+                                        return (
+                                            <Attachment
+                                                key={item.previewUrl}
+                                                orientation="vertical"
+                                                state={attachmentState}
+                                                className="w-36 has-data-[slot=attachment-content]:w-36"
+                                            >
+                                                {attachmentState === 'error' ? (
+                                                    <AttachmentMedia variant="icon">
+                                                        <AlertCircle />
+                                                    </AttachmentMedia>
+                                                ) : (
+                                                    <AttachmentMedia variant="image">
+                                                        <StagedThumbnail
+                                                            src={
+                                                                item.previewUrl
+                                                            }
+                                                            alt={item.file.name}
+                                                        />
+                                                        {attachmentState ===
+                                                            'uploading' && (
+                                                            <div
+                                                                aria-hidden
+                                                                className="absolute inset-0 flex items-center justify-center bg-black/35 text-white"
+                                                            >
+                                                                <Spinner className="text-white" />
+                                                            </div>
+                                                        )}
+                                                    </AttachmentMedia>
+                                                )}
+
+                                                <AttachmentActions>
+                                                    <AttachmentAction
+                                                        type="button"
+                                                        onClick={() =>
+                                                            handleRemoveStaged(
+                                                                index,
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            form.processing
+                                                        }
+                                                        className="rounded-full bg-black/45 text-white backdrop-blur-xs hover:bg-black/65 hover:text-white"
+                                                        aria-label={`Hapus ${item.file.name} dari antrean`}
+                                                    >
+                                                        <X />
+                                                    </AttachmentAction>
+                                                </AttachmentActions>
+
+                                                <AttachmentContent>
+                                                    <AttachmentTitle
+                                                        title={item.file.name}
+                                                    >
+                                                        {item.file.name}
+                                                    </AttachmentTitle>
+                                                    <AttachmentDescription
+                                                        title={itemError}
+                                                    >
+                                                        {attachmentState ===
+                                                        'uploading'
+                                                            ? uploadPercentage !==
+                                                              null
+                                                                ? `Mengunggah · ${uploadPercentage}%`
+                                                                : 'Mengunggah...'
+                                                            : (itemError ??
+                                                              `${getFileExtension(item.file)} · ${formatFileSize(item.file.size)}`)}
+                                                    </AttachmentDescription>
+                                                </AttachmentContent>
+                                            </Attachment>
+                                        );
+                                    })}
                                 </div>
 
                                 <div className="flex justify-end">
@@ -601,100 +749,247 @@ export function EquipmentPhotoGallery({
                     </Empty>
                 </Card>
             ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
-                    {photos.map((photo, index) => (
-                        <Card
-                            key={photo.id}
-                            className="gap-0 overflow-hidden py-0"
-                        >
-                            <div className="relative aspect-4/3 w-full overflow-hidden bg-muted">
-                                <GalleryPhotoImage
-                                    src={photo.url}
-                                    alt={`Foto ${index + 1} ${equipmentName}`}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7">
+                    {photos.map((photo, index) => {
+                        const title =
+                            photo.original_name ?? `Foto #${index + 1}`;
+                        const meta = formatPhotoMeta(photo, index);
+                        const isProcessingPhoto = busyPhotoId === photo.id;
+
+                        return (
+                            <Attachment
+                                key={photo.id}
+                                orientation="vertical"
+                                state={
+                                    isProcessingPhoto ? 'processing' : 'done'
+                                }
+                                className="w-full has-data-[slot=attachment-content]:w-full"
+                            >
+                                <AttachmentTrigger
+                                    onClick={() => setPreviewPhoto(photo)}
+                                    aria-label={`Lihat ${title}`}
                                 />
-                                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+
+                                <AttachmentMedia variant="image">
+                                    <GalleryPhotoImage
+                                        src={photo.url}
+                                        alt={`${title} - ${equipmentName}`}
+                                    />
                                     {photo.is_primary && (
+                                        <Badge
+                                            variant="default"
+                                            className="pointer-events-none absolute top-2 left-2 z-10"
+                                        >
+                                            <Star data-icon="inline-start" />
+                                            Utama
+                                        </Badge>
+                                    )}
+                                </AttachmentMedia>
+
+                                <AttachmentActions>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger
+                                            render={
+                                                <AttachmentAction
+                                                    variant="secondary"
+                                                    disabled={isBusy}
+                                                    className="bg-background/85 shadow-xs backdrop-blur-xs hover:bg-background"
+                                                    aria-label={`Aksi untuk ${title}`}
+                                                />
+                                            }
+                                        >
+                                            {isProcessingPhoto ? (
+                                                <Spinner />
+                                            ) : (
+                                                <MoreHorizontal />
+                                            )}
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent
+                                            align="end"
+                                            className="w-auto"
+                                        >
+                                            <DropdownMenuGroup>
+                                                <DropdownMenuItem
+                                                    onClick={() =>
+                                                        setPreviewPhoto(photo)
+                                                    }
+                                                >
+                                                    <Eye />
+                                                    Lihat Foto
+                                                </DropdownMenuItem>
+                                                {!photo.is_primary && (
+                                                    <DropdownMenuItem
+                                                        disabled={isBusy}
+                                                        onClick={() =>
+                                                            handleSetPrimary(
+                                                                photo,
+                                                            )
+                                                        }
+                                                    >
+                                                        <Star />
+                                                        Jadikan Foto Utama
+                                                    </DropdownMenuItem>
+                                                )}
+                                                {photos.length > 1 && (
+                                                    <>
+                                                        <DropdownMenuItem
+                                                            disabled={
+                                                                index === 0 ||
+                                                                isBusy
+                                                            }
+                                                            onClick={() =>
+                                                                handleMovePhoto(
+                                                                    index,
+                                                                    -1,
+                                                                )
+                                                            }
+                                                        >
+                                                            <ArrowLeft />
+                                                            Geser ke Kiri
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            disabled={
+                                                                index ===
+                                                                    photos.length -
+                                                                        1 ||
+                                                                isBusy
+                                                            }
+                                                            onClick={() =>
+                                                                handleMovePhoto(
+                                                                    index,
+                                                                    1,
+                                                                )
+                                                            }
+                                                        >
+                                                            <ArrowRight />
+                                                            Geser ke Kanan
+                                                        </DropdownMenuItem>
+                                                    </>
+                                                )}
+                                            </DropdownMenuGroup>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuGroup>
+                                                <DropdownMenuItem
+                                                    variant="destructive"
+                                                    disabled={isBusy}
+                                                    onClick={() =>
+                                                        setDeleteTarget(photo)
+                                                    }
+                                                >
+                                                    <Trash2 />
+                                                    Hapus Foto
+                                                </DropdownMenuItem>
+                                            </DropdownMenuGroup>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </AttachmentActions>
+
+                                <AttachmentContent>
+                                    <AttachmentTitle title={title}>
+                                        {title}
+                                    </AttachmentTitle>
+                                    <AttachmentDescription>
+                                        {meta}
+                                    </AttachmentDescription>
+                                </AttachmentContent>
+                            </Attachment>
+                        );
+                    })}
+                </div>
+            )}
+
+            <Dialog
+                open={previewPhoto !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setPreviewPhoto(null);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-2xl">
+                    {displayPreviewPhoto && (
+                        <>
+                            <DialogHeader>
+                                <DialogTitle className="flex min-w-0 items-center gap-2 pr-8 leading-snug">
+                                    <span className="truncate py-0.5">
+                                        {displayPreviewPhoto.original_name ??
+                                            `Foto #${previewIndex >= 0 ? previewIndex + 1 : 1}`}
+                                    </span>
+                                    {displayPreviewPhoto.is_primary && (
                                         <Badge variant="default">
                                             <Star data-icon="inline-start" />
                                             Foto Utama
                                         </Badge>
                                     )}
-                                    <Badge
-                                        variant="secondary"
-                                        className="tabular-nums"
-                                    >
-                                        #{index + 1}
-                                    </Badge>
-                                </div>
+                                </DialogTitle>
+                                <DialogDescription>
+                                    {equipmentName} ·{' '}
+                                    {formatPhotoMeta(
+                                        displayPreviewPhoto,
+                                        previewIndex >= 0 ? previewIndex : 0,
+                                    )}
+                                </DialogDescription>
+                            </DialogHeader>
+
+                            <div className="overflow-hidden rounded-lg border bg-muted">
+                                <img
+                                    src={displayPreviewPhoto.url}
+                                    alt={
+                                        displayPreviewPhoto.original_name ??
+                                        equipmentName
+                                    }
+                                    className="max-h-[65vh] w-full object-contain"
+                                    onError={(event) => {
+                                        if (
+                                            event.currentTarget.getAttribute(
+                                                'src',
+                                            ) !== equipmentPlaceholder
+                                        ) {
+                                            event.currentTarget.src =
+                                                equipmentPlaceholder;
+                                        }
+                                    }}
+                                />
                             </div>
 
-                            <CardFooter className="justify-between gap-2 border-t p-2.5 [.border-t]:pt-2.5">
-                                <div className="flex items-center gap-1">
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon-sm"
-                                        disabled={index === 0 || isBusy}
-                                        onClick={() =>
-                                            handleMovePhoto(index, -1)
-                                        }
-                                        aria-label="Geser foto ke kiri"
-                                    >
-                                        <ArrowLeft />
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon-sm"
-                                        disabled={
-                                            index === photos.length - 1 ||
-                                            isBusy
-                                        }
-                                        onClick={() =>
-                                            handleMovePhoto(index, 1)
-                                        }
-                                        aria-label="Geser foto ke kanan"
-                                    >
-                                        <ArrowRight />
-                                    </Button>
-                                </div>
+                            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                        setDeleteTarget(displayPreviewPhoto)
+                                    }
+                                >
+                                    <Trash2 data-icon="inline-start" />
+                                    Hapus Foto
+                                </Button>
 
-                                <div className="flex items-center gap-1.5">
-                                    {!photo.is_primary && (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={isBusy}
-                                            onClick={() =>
-                                                handleSetPrimary(photo)
-                                            }
-                                        >
-                                            {busyPhotoId === photo.id ? (
-                                                <Spinner data-icon="inline-start" />
-                                            ) : (
-                                                <Star data-icon="inline-start" />
-                                            )}
-                                            Utama
-                                        </Button>
-                                    )}
+                                {!displayPreviewPhoto.is_primary && (
                                     <Button
                                         type="button"
-                                        variant="ghost"
-                                        size="icon-sm"
+                                        variant="outline"
                                         disabled={isBusy}
-                                        onClick={() => setDeleteTarget(photo)}
-                                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                        aria-label="Hapus foto"
+                                        onClick={() =>
+                                            handleSetPrimary(
+                                                displayPreviewPhoto,
+                                            )
+                                        }
                                     >
-                                        <Trash2 />
+                                        {busyPhotoId ===
+                                        displayPreviewPhoto.id ? (
+                                            <Spinner data-icon="inline-start" />
+                                        ) : (
+                                            <Star data-icon="inline-start" />
+                                        )}
+                                        Jadikan Foto Utama
                                     </Button>
-                                </div>
-                            </CardFooter>
-                        </Card>
-                    ))}
-                </div>
-            )}
+                                )}
+                            </DialogFooter>
+                        </>
+                    )}
+                </DialogContent>
+            </Dialog>
 
             <AlertDialog
                 open={deleteTarget !== null}

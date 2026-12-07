@@ -9,6 +9,13 @@ export type SelectOption = {
     label: string;
 };
 
+export type UnitCodeSuggestion = {
+    suggested_unit_code: string | null;
+    latest_unit_code: string | null;
+};
+
+export type EquipmentUnitSelectOption = SelectOption & UnitCodeSuggestion;
+
 export type EquipmentUnitStatus =
     | 'available'
     | 'rented'
@@ -57,7 +64,7 @@ export type EquipmentBase = {
 export type EquipmentListItem = EquipmentBase & {
     units_count: number;
     available_units_count: number;
-    rented_units_count: number;
+    can_delete: boolean;
 };
 
 export type EquipmentUnitItem = {
@@ -83,6 +90,9 @@ export type GlobalEquipmentUnitItem = EquipmentUnitItem & {
 export type EquipmentPhotoItem = {
     id: number;
     url: string;
+    original_name: string | null;
+    file_extension: string;
+    file_size: number | null;
     sort_order: number;
     is_primary: boolean;
 };
@@ -104,3 +114,13 @@ export type InventoryLogItem = {
     staff_name: string;
     created_at: string;
 };
+
+export type UnitQrLabelItem = {
+    id: number;
+    unit_code: string;
+    equipment_name: string;
+    category_name: string | null;
+    qr_svg: string;
+};
+
+export type UnitQrPreview = UnitQrLabelItem;

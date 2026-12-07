@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Equipment;
 use App\Models\EquipmentPhoto;
 use App\Models\EquipmentUnit;
+use App\Services\UnitCodeSuggestionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,10 +31,15 @@ class EquipmentController extends Controller
         $search = $request->string('search')->trim()->value();
         $categoryId = $request->integer('category_id');
         $status = $request->string('status')->trim()->value();
+        $photo = $request->string('photo')->trim()->value();
         $perPage = $request->integer('per_page', 10);
 
         if (! in_array($status, ['active', 'inactive'], true)) {
             $status = '';
+        }
+
+        if (! in_array($photo, ['with_photo', 'without_photo'], true)) {
+            $photo = '';
         }
 
         if (! in_array($perPage, [10, 20, 30, 50], true)) {
@@ -41,14 +47,17 @@ class EquipmentController extends Controller
         }
 
         return Inertia::render('equipment/index', [
-            'equipment' => function () use ($search, $categoryId, $status, $perPage) {
+            'equipment' => function () use ($search, $categoryId, $status, $photo, $perPage) {
                 $unitCountsSubquery = EquipmentUnit::query()
                     ->toBase()
                     ->whereNull('deleted_at')
                     ->select('equipment_id')
                     ->selectRaw('COUNT(*) as units_count')
                     ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as available_units_count', [EquipmentUnitStatus::Available->value])
-                    ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as rented_units_count', [EquipmentUnitStatus::Rented->value])
+                    ->selectRaw('SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as blocking_units_count', [
+                        EquipmentUnitStatus::Rented->value,
+                        EquipmentUnitStatus::Maintenance->value,
+                    ])
                     ->groupBy('equipment_id');
 
                 return Equipment::query()
@@ -65,7 +74,7 @@ class EquipmentController extends Controller
                     ])
                     ->selectRaw('COALESCE(unit_counts.units_count, 0) as units_count')
                     ->selectRaw('COALESCE(unit_counts.available_units_count, 0) as available_units_count')
-                    ->selectRaw('COALESCE(unit_counts.rented_units_count, 0) as rented_units_count')
+                    ->selectRaw('COALESCE(unit_counts.blocking_units_count, 0) as blocking_units_count')
                     ->addSelect([
                         'primary_photo_path' => EquipmentPhoto::query()
                             ->select('path')
@@ -91,6 +100,8 @@ class EquipmentController extends Controller
                     })
                     ->when($categoryId > 0, fn (Builder $query): Builder => $query->where('equipment.category_id', $categoryId))
                     ->when($status !== '', fn (Builder $query): Builder => $query->where('equipment.is_active', $status === 'active'))
+                    ->when($photo === 'with_photo', fn (Builder $query): Builder => $query->whereHas('photos'))
+                    ->when($photo === 'without_photo', fn (Builder $query): Builder => $query->whereDoesntHave('photos'))
                     ->orderBy('equipment.name')
                     ->orderBy('equipment.id')
                     ->paginate($perPage)
@@ -101,8 +112,8 @@ class EquipmentController extends Controller
                         $unitsCount = $item->getAttribute('units_count');
                         /** @var int|string|null $availableUnitsCount */
                         $availableUnitsCount = $item->getAttribute('available_units_count');
-                        /** @var int|string|null $rentedUnitsCount */
-                        $rentedUnitsCount = $item->getAttribute('rented_units_count');
+                        /** @var int|string|null $blockingUnitsCount */
+                        $blockingUnitsCount = $item->getAttribute('blocking_units_count');
 
                         return [
                             'id' => $item->id,
@@ -124,7 +135,7 @@ class EquipmentController extends Controller
                             ),
                             'units_count' => (int) ($unitsCount ?? 0),
                             'available_units_count' => (int) ($availableUnitsCount ?? 0),
-                            'rented_units_count' => (int) ($rentedUnitsCount ?? 0),
+                            'can_delete' => (int) ($blockingUnitsCount ?? 0) === 0,
                         ];
                     });
             },
@@ -133,6 +144,7 @@ class EquipmentController extends Controller
                 'search' => $search,
                 'category_id' => $categoryId > 0 ? (string) $categoryId : '',
                 'status' => $status,
+                'photo' => $photo,
             ],
         ]);
     }
@@ -155,8 +167,11 @@ class EquipmentController extends Controller
     /**
      * Display the detail management view for a specific equipment item, its units, and photos.
      */
-    public function show(Request $request, Equipment $equipment): Response
-    {
+    public function show(
+        Request $request,
+        Equipment $equipment,
+        UnitCodeSuggestionService $unitCodeSuggestionService,
+    ): Response {
         Gate::authorize('view', $equipment);
 
         $unitSearch = $request->string('unit_search')->trim()->value();
@@ -173,7 +188,7 @@ class EquipmentController extends Controller
 
         $canManagePurchasePrice = $request->user()?->can('managePurchasePrice', EquipmentUnit::class) ?? false;
 
-        /** @var list<array{id: int, url: string, sort_order: int, is_primary: bool}>|null $resolvedPhotos */
+        /** @var list<array{id: int, url: string, original_name: string|null, file_extension: string, file_size: int|null, sort_order: int, is_primary: bool}>|null $resolvedPhotos */
         $resolvedPhotos = null;
         $resolvePhotos = function () use ($equipment, &$resolvedPhotos): array {
             if ($resolvedPhotos !== null) {
@@ -181,11 +196,14 @@ class EquipmentController extends Controller
             }
 
             return $resolvedPhotos = $equipment->photos()
-                ->select(['id', 'equipment_id', 'path', 'sort_order', 'is_primary'])
+                ->select(['id', 'equipment_id', 'path', 'original_name', 'file_size', 'sort_order', 'is_primary'])
                 ->get()
                 ->map(fn (EquipmentPhoto $photo): array => [
                     'id' => $photo->id,
                     'url' => $photo->url(),
+                    'original_name' => $photo->original_name,
+                    'file_extension' => $photo->fileExtension(),
+                    'file_size' => $photo->file_size,
                     'sort_order' => $photo->sort_order,
                     'is_primary' => $photo->is_primary,
                 ])
@@ -271,6 +289,7 @@ class EquipmentController extends Controller
                     'available_units' => (int) ($unitSummary->available ?? 0),
                 ];
             },
+            'unitCodeSuggestion' => fn (): array => $unitCodeSuggestionService->suggestForEquipment($equipment),
             'statusOptions' => fn (): array => EquipmentUnitStatus::options(),
             'conditionOptions' => fn (): array => EquipmentUnitCondition::options(),
             'canManagePurchasePrice' => $canManagePurchasePrice,
@@ -318,29 +337,44 @@ class EquipmentController extends Controller
     {
         Gate::authorize('delete', $equipment);
 
-        $deleted = DB::transaction(function () use ($equipment): bool {
+        /** @var string|null $blockReason */
+        $blockReason = DB::transaction(function () use ($equipment): ?string {
             /** @var Equipment $lockedEquipment */
             $lockedEquipment = Equipment::query()
                 ->lockForUpdate()
                 ->findOrFail($equipment->id);
 
-            $hasRentedUnits = $lockedEquipment->units()
-                ->where('status', EquipmentUnitStatus::Rented)
-                ->exists();
+            /** @var object{rented_count: int|string|null, maintenance_count: int|string|null}|null $blockingCounts */
+            $blockingCounts = $lockedEquipment->units()
+                ->toBase()
+                ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as rented_count', [EquipmentUnitStatus::Rented->value])
+                ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as maintenance_count', [EquipmentUnitStatus::Maintenance->value])
+                ->first();
+
+            $hasRentedUnits = ((int) ($blockingCounts->rented_count ?? 0)) > 0;
+            $hasMaintenanceUnits = ((int) ($blockingCounts->maintenance_count ?? 0)) > 0;
+
+            if ($hasRentedUnits && $hasMaintenanceUnits) {
+                return 'Alat tidak dapat dihapus karena masih ada unit fisik yang sedang disewa atau dalam perawatan.';
+            }
 
             if ($hasRentedUnits) {
-                return false;
+                return 'Alat tidak dapat dihapus karena masih ada unit fisik yang sedang disewa.';
+            }
+
+            if ($hasMaintenanceUnits) {
+                return 'Alat tidak dapat dihapus karena masih ada unit fisik yang sedang dalam perawatan.';
             }
 
             $lockedEquipment->delete();
 
-            return true;
+            return null;
         });
 
-        if (! $deleted) {
+        if ($blockReason !== null) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => 'Alat tidak dapat dihapus karena masih ada unit fisik yang sedang disewa.',
+                'message' => $blockReason,
             ]);
 
             return back();

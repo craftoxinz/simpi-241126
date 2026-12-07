@@ -36,6 +36,13 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuGroup,
@@ -79,6 +86,7 @@ type Filters = {
     search: string;
     category_id: string;
     status: string;
+    photo: string;
 };
 
 type Props = {
@@ -93,6 +101,12 @@ const statusFilterItems = [
     { label: 'Tersembunyi', value: 'inactive' },
 ];
 
+const photoFilterItems = [
+    { label: 'Semua Foto', value: 'all' },
+    { label: 'Ada Foto', value: 'with_photo' },
+    { label: 'Tanpa Foto', value: 'without_photo' },
+];
+
 export default function EquipmentIndex({
     equipment,
     categories,
@@ -100,6 +114,7 @@ export default function EquipmentIndex({
 }: Props) {
     const normalizedCategoryFilter = filters.category_id || 'all';
     const normalizedStatusFilter = filters.status || 'all';
+    const normalizedPhotoFilter = filters.photo || 'all';
 
     const [search, setSearch] = useState(filters.search);
     const [previousFiltersSearch, setPreviousFiltersSearch] = useState(
@@ -118,9 +133,17 @@ export default function EquipmentIndex({
     const [previousStatusFilter, setPreviousStatusFilter] = useState(
         normalizedStatusFilter,
     );
+    const [photoFilter, setPhotoFilter] = useState(normalizedPhotoFilter);
+    const [previousPhotoFilter, setPreviousPhotoFilter] = useState(
+        normalizedPhotoFilter,
+    );
 
     const [formSheetOpen, setFormSheetOpen] = useState(false);
     const [editingEquipment, setEditingEquipment] =
+        useState<EquipmentListItem | null>(null);
+    const [previewEquipment, setPreviewEquipment] =
+        useState<EquipmentListItem | null>(null);
+    const [lastPreviewEquipment, setLastPreviewEquipment] =
         useState<EquipmentListItem | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<EquipmentListItem | null>(
         null,
@@ -150,20 +173,35 @@ export default function EquipmentIndex({
         setStatusFilter(normalizedStatusFilter);
     }
 
+    if (previousPhotoFilter !== normalizedPhotoFilter) {
+        setPreviousPhotoFilter(normalizedPhotoFilter);
+        setPhotoFilter(normalizedPhotoFilter);
+    }
+
+    if (
+        previewEquipment !== null &&
+        previewEquipment !== lastPreviewEquipment
+    ) {
+        setLastPreviewEquipment(previewEquipment);
+    }
+
     if (deleteTarget !== null && deleteTarget !== lastDeleteTarget) {
         setLastDeleteTarget(deleteTarget);
     }
 
+    const displayPreviewEquipment = previewEquipment ?? lastPreviewEquipment;
     const displayDeleteTarget = deleteTarget ?? lastDeleteTarget;
     const hasAppliedFilters =
         filters.search !== '' ||
         filters.category_id !== '' ||
-        filters.status !== '';
+        filters.status !== '' ||
+        filters.photo !== '';
 
     const applyFilters = (next: {
         search: string;
         categoryId: string;
         status: string;
+        photo: string;
         perPage?: number;
     }) => {
         const trimmedSearch = next.search.trim();
@@ -180,6 +218,10 @@ export default function EquipmentIndex({
 
         if (next.status !== 'all') {
             query.status = next.status;
+        }
+
+        if (next.photo !== 'all') {
+            query.photo = next.photo;
         }
 
         if (perPage !== 10) {
@@ -211,6 +253,7 @@ export default function EquipmentIndex({
             search: nextSearch,
             categoryId: categoryFilter,
             status: statusFilter,
+            photo: photoFilter,
         });
     }, 300);
 
@@ -228,6 +271,7 @@ export default function EquipmentIndex({
                 search: '',
                 categoryId: categoryFilter,
                 status: statusFilter,
+                photo: photoFilter,
             });
         }
     };
@@ -240,6 +284,7 @@ export default function EquipmentIndex({
             search,
             categoryId: nextCategory,
             status: statusFilter,
+            photo: photoFilter,
         });
     };
 
@@ -251,6 +296,19 @@ export default function EquipmentIndex({
             search,
             categoryId: categoryFilter,
             status: nextStatus,
+            photo: photoFilter,
+        });
+    };
+
+    const handlePhotoFilterChange = (value: string | null) => {
+        debouncedSearch.cancel();
+        const nextPhoto = value ?? 'all';
+        setPhotoFilter(nextPhoto);
+        applyFilters({
+            search,
+            categoryId: categoryFilter,
+            status: statusFilter,
+            photo: nextPhoto,
         });
     };
 
@@ -260,6 +318,7 @@ export default function EquipmentIndex({
             search,
             categoryId: categoryFilter,
             status: statusFilter,
+            photo: photoFilter,
             perPage: nextPerPage,
         });
     };
@@ -269,12 +328,14 @@ export default function EquipmentIndex({
         setSearch('');
         setCategoryFilter('all');
         setStatusFilter('all');
+        setPhotoFilter('all');
 
         if (hasAppliedFilters) {
             applyFilters({
                 search: '',
                 categoryId: 'all',
                 status: 'all',
+                photo: 'all',
             });
         }
     };
@@ -340,7 +401,8 @@ export default function EquipmentIndex({
     const hasActiveFilters =
         search.trim() !== '' ||
         categoryFilter !== 'all' ||
-        statusFilter !== 'all';
+        statusFilter !== 'all' ||
+        photoFilter !== 'all';
 
     return (
         <>
@@ -438,6 +500,31 @@ export default function EquipmentIndex({
                         </SelectContent>
                     </Select>
 
+                    <Select
+                        items={photoFilterItems}
+                        value={photoFilter}
+                        onValueChange={handlePhotoFilterChange}
+                    >
+                        <SelectTrigger
+                            className="w-full sm:w-40"
+                            aria-label="Filter foto"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false}>
+                            <SelectGroup>
+                                {photoFilterItems.map((item) => (
+                                    <SelectItem
+                                        key={item.value}
+                                        value={item.value}
+                                    >
+                                        {item.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+
                     {hasActiveFilters && (
                         <Button
                             variant="ghost"
@@ -519,7 +606,16 @@ export default function EquipmentIndex({
                                         <TableRow key={item.id}>
                                             <TableCell className="px-4 py-3.5">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/50">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setPreviewEquipment(
+                                                                item,
+                                                            )
+                                                        }
+                                                        aria-label={`Lihat foto ${item.name}`}
+                                                        className="flex size-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border bg-muted/50 transition-opacity outline-none hover:opacity-85 focus-visible:ring-3 focus-visible:ring-ring/50"
+                                                    >
                                                         <img
                                                             src={
                                                                 item.primary_photo_url ??
@@ -543,7 +639,7 @@ export default function EquipmentIndex({
                                                                 }
                                                             }}
                                                         />
-                                                    </div>
+                                                    </button>
                                                     <div className="flex min-w-0 flex-col gap-0.5">
                                                         <Link
                                                             href={EquipmentController.show(
@@ -678,8 +774,7 @@ export default function EquipmentIndex({
                                                             <DropdownMenuItem
                                                                 variant="destructive"
                                                                 disabled={
-                                                                    item.rented_units_count >
-                                                                    0
+                                                                    !item.can_delete
                                                                 }
                                                                 onClick={() =>
                                                                     setDeleteTarget(
@@ -717,6 +812,60 @@ export default function EquipmentIndex({
                 categories={categories}
                 reloadOnly={['equipment', 'filters']}
             />
+
+            <Dialog
+                open={previewEquipment !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setPreviewEquipment(null);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-2xl">
+                    {displayPreviewEquipment && (
+                        <>
+                            <DialogHeader>
+                                <DialogTitle className="flex min-w-0 items-center gap-2 pr-8 leading-snug">
+                                    <span className="truncate py-0.5">
+                                        {displayPreviewEquipment.name}
+                                    </span>
+                                </DialogTitle>
+                                <DialogDescription>
+                                    {[
+                                        displayPreviewEquipment.category?.name,
+                                        displayPreviewEquipment.capacity,
+                                        !displayPreviewEquipment.primary_photo_url
+                                            ? 'Belum ada foto'
+                                            : null,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ') || 'Foto utama alat'}
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="overflow-hidden rounded-lg border bg-muted">
+                                <img
+                                    src={
+                                        displayPreviewEquipment.primary_photo_url ??
+                                        equipmentPlaceholder
+                                    }
+                                    alt={displayPreviewEquipment.name}
+                                    className="max-h-[65vh] w-full object-contain"
+                                    onError={(event) => {
+                                        if (
+                                            event.currentTarget.getAttribute(
+                                                'src',
+                                            ) !== equipmentPlaceholder
+                                        ) {
+                                            event.currentTarget.src =
+                                                equipmentPlaceholder;
+                                        }
+                                    }}
+                                />
+                            </div>
+                        </>
+                    )}
+                </DialogContent>
+            </Dialog>
 
             <AlertDialog
                 open={deleteTarget !== null}

@@ -76,6 +76,7 @@ test('policies enforce the inventory and purchase price role matrix', function (
         ->and($user->can('update', $equipment))->toBe($canManageInventory)
         ->and($user->can('delete', $equipment))->toBe($canManageInventory)
         ->and($user->can('viewAny', EquipmentUnit::class))->toBe($canManageInventory)
+        ->and($user->can('view', $unit))->toBe($canManageInventory)
         ->and($user->can('create', EquipmentUnit::class))->toBe($canManageInventory)
         ->and($user->can('update', $unit))->toBe($canManageInventory)
         ->and($user->can('delete', $unit))->toBe($canManageInventory)
@@ -146,7 +147,8 @@ test('authorized roles can view equipment list with search, category filter, and
             ->where('equipment.data.0.units_count', 3)
             ->missing('equipment.data.0.active_units_count')
             ->where('equipment.data.0.available_units_count', 1)
-            ->where('equipment.data.0.rented_units_count', 1)
+            ->where('equipment.data.0.can_delete', false)
+            ->missing('equipment.data.0.rented_units_count')
             ->missing('equipment.data.0.photos_count')
             ->missing('equipment.data.0.created_at')
             ->missing('equipment.data.0.updated_at')
@@ -165,6 +167,41 @@ test('authorized roles can view equipment list with search, category filter, and
     'owner manager' => [UserRole::OwnerManager],
     'warehouse staff' => [UserRole::WarehouseStaff],
 ]);
+
+test('equipment list can be filtered by photo presence and ignores invalid photo filter values', function () {
+    $staff = User::factory()->warehouseStaff()->create();
+
+    $withPhoto = Equipment::factory()->create(['name' => 'Tenda Berfoto', 'is_active' => true]);
+    EquipmentPhoto::factory()->for($withPhoto)->primary()->create();
+
+    $withoutPhoto = Equipment::factory()->create(['name' => 'Matras Polos', 'is_active' => true]);
+
+    $this->actingAs($staff)
+        ->get(route('equipment.index', ['photo' => 'without_photo']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('equipment/index')
+            ->where('filters.photo', 'without_photo')
+            ->has('equipment.data', 1)
+            ->where('equipment.data.0.id', $withoutPhoto->id));
+
+    $this->actingAs($staff)
+        ->get(route('equipment.index', ['photo' => 'with_photo']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('equipment/index')
+            ->where('filters.photo', 'with_photo')
+            ->has('equipment.data', 1)
+            ->where('equipment.data.0.id', $withPhoto->id));
+
+    $this->actingAs($staff)
+        ->get(route('equipment.index', ['photo' => 'invalid']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('equipment/index')
+            ->where('filters.photo', '')
+            ->has('equipment.data', 2));
+});
 
 test('physical units list and equipment detail can be filtered only by valid unit condition values', function () {
     $staff = User::factory()->create(['role' => UserRole::WarehouseStaff]);
@@ -286,20 +323,63 @@ test('authorized roles can create, update, and soft-delete equipment', function 
     'warehouse staff' => [UserRole::WarehouseStaff],
 ]);
 
-test('equipment with currently rented physical units cannot be deleted', function () {
+test('equipment with rented or maintenance physical units cannot be deleted', function () {
     $staff = User::factory()->warehouseStaff()->create();
-    $equipment = Equipment::factory()->create();
-    EquipmentUnit::factory()->for($equipment)->create([
+
+    $rentedEquipment = Equipment::factory()->create();
+    EquipmentUnit::factory()->for($rentedEquipment)->create([
         'status' => EquipmentUnitStatus::Available,
     ]);
-    EquipmentUnit::factory()->for($equipment)->rented()->create();
+    EquipmentUnit::factory()->for($rentedEquipment)->rented()->create();
 
     $this->actingAs($staff)
         ->from(route('equipment.index'))
-        ->delete(route('equipment.destroy', $equipment))
+        ->delete(route('equipment.destroy', $rentedEquipment))
         ->assertRedirect(route('equipment.index'));
 
-    $this->assertNotSoftDeleted('equipment', ['id' => $equipment->id]);
+    $this->assertNotSoftDeleted('equipment', ['id' => $rentedEquipment->id]);
+
+    $maintenanceEquipment = Equipment::factory()->create();
+    EquipmentUnit::factory()->for($maintenanceEquipment)->create([
+        'status' => EquipmentUnitStatus::Maintenance,
+    ]);
+
+    $this->actingAs($staff)
+        ->from(route('equipment.index'))
+        ->delete(route('equipment.destroy', $maintenanceEquipment))
+        ->assertRedirect(route('equipment.index'));
+
+    $this->assertNotSoftDeleted('equipment', ['id' => $maintenanceEquipment->id]);
+
+    $bothBlockingEquipment = Equipment::factory()->create();
+    EquipmentUnit::factory()->for($bothBlockingEquipment)->rented()->create();
+    EquipmentUnit::factory()->for($bothBlockingEquipment)->create([
+        'status' => EquipmentUnitStatus::Maintenance,
+    ]);
+
+    $this->actingAs($staff)
+        ->from(route('equipment.index'))
+        ->delete(route('equipment.destroy', $bothBlockingEquipment))
+        ->assertRedirect(route('equipment.index'));
+
+    $this->assertNotSoftDeleted('equipment', ['id' => $bothBlockingEquipment->id]);
+
+    $deletableEquipment = Equipment::factory()->create();
+    EquipmentUnit::factory()->for($deletableEquipment)->create([
+        'status' => EquipmentUnitStatus::Available,
+    ]);
+    EquipmentUnit::factory()->for($deletableEquipment)->inactive()->create();
+    $retiredMaintenanceUnit = EquipmentUnit::factory()->for($deletableEquipment)->create([
+        'status' => EquipmentUnitStatus::Maintenance,
+    ]);
+    $retiredMaintenanceUnit->delete();
+
+    $this->actingAs($staff)
+        ->from(route('equipment.index'))
+        ->delete(route('equipment.destroy', $deletableEquipment))
+        ->assertRedirect(route('equipment.index'));
+
+    $this->assertSoftDeleted('equipment', ['id' => $deletableEquipment->id]);
 });
 
 test('equipment list supports whitelisted per_page values and falls back to 10 for invalid values', function () {
@@ -548,10 +628,29 @@ test('authorized user can upload, reorder, set primary, and delete equipment pho
         ->and($photos[0]->is_primary)->toBeTrue()
         ->and($photos[1]->is_primary)->toBeFalse()
         ->and($photos[0]->sort_order)->toBe(0)
-        ->and($photos[1]->sort_order)->toBe(1);
+        ->and($photos[1]->sort_order)->toBe(1)
+        ->and($photos[0]->path)->toEndWith('.webp')
+        ->and($photos[0]->original_name)->toBe('tenda-1.jpg')
+        ->and($photos[0]->file_size)->toBe(Storage::disk('public')->size($photos[0]->path))
+        ->and($photos[0]->fileExtension())->toBe('WEBP')
+        ->and($photos[1]->path)->toEndWith('.webp')
+        ->and($photos[1]->original_name)->toBe('tenda-2.png')
+        ->and($photos[1]->file_size)->toBe(Storage::disk('public')->size($photos[1]->path))
+        ->and($photos[1]->fileExtension())->toBe('WEBP');
 
     Storage::disk('public')->assertExists($photos[0]->path);
     Storage::disk('public')->assertExists($photos[1]->path);
+
+    $this->actingAs($warehouse)
+        ->get(route('equipment.show', $equipment))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('photos.0.original_name', 'tenda-1.jpg')
+            ->where('photos.0.file_extension', 'WEBP')
+            ->where('photos.0.file_size', $photos[0]->file_size)
+            ->where('photos.1.original_name', 'tenda-2.png')
+            ->where('photos.1.file_extension', 'WEBP')
+            ->where('photos.1.file_size', $photos[1]->file_size));
 
     $this->actingAs($warehouse)
         ->patch(route('equipment.photos.set-primary', [$otherEquipment, $photos[1]]))
@@ -799,6 +898,7 @@ test('deleting equipment from filtered index preserves query parameters and inde
 
     $withUnits = Equipment::factory()->for($category)->create(['name' => 'Alpha Tenda']);
     $withoutUnits = Equipment::factory()->for($category)->create(['name' => 'Beta Matras']);
+    $maintenanceOnly = Equipment::factory()->for($category)->create(['name' => 'Charlie Kompor']);
 
     EquipmentUnit::factory()->for($withUnits)->create(['status' => EquipmentUnitStatus::Available]);
     EquipmentUnit::factory()->for($withUnits)->rented()->create();
@@ -806,20 +906,33 @@ test('deleting equipment from filtered index preserves query parameters and inde
     $deletedUnit = EquipmentUnit::factory()->for($withUnits)->create(['status' => EquipmentUnitStatus::Available]);
     $deletedUnit->delete();
 
+    $deletedMaintenanceUnit = EquipmentUnit::factory()->for($withoutUnits)->create([
+        'status' => EquipmentUnitStatus::Maintenance,
+    ]);
+    $deletedMaintenanceUnit->delete();
+
+    EquipmentUnit::factory()->for($maintenanceOnly)->create([
+        'status' => EquipmentUnitStatus::Maintenance,
+    ]);
+
     $this->actingAs($staff)
         ->get(route('equipment.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('equipment/index')
-            ->has('equipment.data', 2)
+            ->has('equipment.data', 3)
             ->where('equipment.data.0.id', $withUnits->id)
             ->where('equipment.data.0.units_count', 3)
             ->where('equipment.data.0.available_units_count', 1)
-            ->where('equipment.data.0.rented_units_count', 1)
+            ->where('equipment.data.0.can_delete', false)
             ->where('equipment.data.1.id', $withoutUnits->id)
             ->where('equipment.data.1.units_count', 0)
             ->where('equipment.data.1.available_units_count', 0)
-            ->where('equipment.data.1.rented_units_count', 0)
+            ->where('equipment.data.1.can_delete', true)
+            ->where('equipment.data.2.id', $maintenanceOnly->id)
+            ->where('equipment.data.2.units_count', 1)
+            ->where('equipment.data.2.available_units_count', 0)
+            ->where('equipment.data.2.can_delete', false)
         );
 
     $filteredIndexUrl = route('equipment.index', [
@@ -1025,4 +1138,81 @@ test('equipment detail page supports targeted partial reloads for equipment, pho
                 ->missing('categories')
             )
         );
+});
+
+test('uploaded equipment photos are proportionally downscaled to max 1600px webp without upscaling small images', function () {
+    Storage::fake('public');
+
+    $warehouse = User::factory()->warehouseStaff()->create();
+    $equipment = Equipment::factory()->create();
+
+    $this->actingAs($warehouse)
+        ->post(route('equipment.photos.store', $equipment), [
+            'photos' => [
+                UploadedFile::fake()->image('oversized-tent.jpg', 2400, 1800),
+                UploadedFile::fake()->image('compact-stove.png', 600, 400),
+            ],
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $photos = $equipment->photos()->get();
+
+    expect($photos)->toHaveCount(2);
+
+    $oversizedInfo = getimagesizefromstring((string) Storage::disk('public')->get($photos[0]->path));
+    $compactInfo = getimagesizefromstring((string) Storage::disk('public')->get($photos[1]->path));
+
+    expect($oversizedInfo)->toBeArray()
+        ->and($oversizedInfo[0])->toBe(1600)
+        ->and($oversizedInfo[1])->toBe(1200)
+        ->and($oversizedInfo[2])->toBe(IMAGETYPE_WEBP)
+        ->and($compactInfo)->toBeArray()
+        ->and($compactInfo[0])->toBe(600)
+        ->and($compactInfo[1])->toBe(400)
+        ->and($compactInfo[2])->toBe(IMAGETYPE_WEBP);
+});
+
+test('equipment show and global units index provide unit code suggestions including soft-deleted units and avoiding global collisions', function () {
+    $warehouse = User::factory()->warehouseStaff()->create();
+
+    $tent = Equipment::factory()->create(['name' => 'A - Tenda Dome']);
+    $otherEquipment = Equipment::factory()->create(['name' => 'B - Peralatan Lain']);
+    $newEquipment = Equipment::factory()->create(['name' => 'C - Kompor Baru']);
+
+    EquipmentUnit::factory()->for($tent)->create(['unit_code' => 'TENT-EGR-001']);
+    $archivedTent = EquipmentUnit::factory()->for($tent)->create(['unit_code' => 'TENT-EGR-002']);
+    $archivedTent->delete();
+
+    // Global collision: another equipment already claimed TENT-EGR-003
+    EquipmentUnit::factory()->for($otherEquipment)->create(['unit_code' => 'TENT-EGR-003']);
+
+    $this->actingAs($warehouse)
+        ->get(route('equipment.show', $tent))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('equipment/show')
+            ->where('unitCodeSuggestion.suggested_unit_code', 'TENT-EGR-004')
+            ->where('unitCodeSuggestion.latest_unit_code', 'TENT-EGR-002'));
+
+    $this->actingAs($warehouse)
+        ->get(route('equipment.show', $newEquipment))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('equipment/show')
+            ->where('unitCodeSuggestion.suggested_unit_code', null)
+            ->where('unitCodeSuggestion.latest_unit_code', null));
+
+    $this->actingAs($warehouse)
+        ->get(route('equipment-units.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('equipment-units/index')
+            ->has('equipmentOptions', 3)
+            ->where('equipmentOptions.0.value', (string) $tent->id)
+            ->where('equipmentOptions.0.suggested_unit_code', 'TENT-EGR-004')
+            ->where('equipmentOptions.0.latest_unit_code', 'TENT-EGR-002')
+            ->where('equipmentOptions.2.value', (string) $newEquipment->id)
+            ->where('equipmentOptions.2.suggested_unit_code', null)
+            ->where('equipmentOptions.2.latest_unit_code', null));
 });

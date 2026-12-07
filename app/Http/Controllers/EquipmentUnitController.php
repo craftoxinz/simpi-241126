@@ -9,6 +9,7 @@ use App\Http\Requests\Equipment\UpdateEquipmentUnitRequest;
 use App\Models\Equipment;
 use App\Models\EquipmentUnit;
 use App\Models\User;
+use App\Services\UnitCodeSuggestionService;
 use App\Services\UnitMovementService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +22,7 @@ class EquipmentUnitController extends Controller
 {
     public function __construct(
         private readonly UnitMovementService $unitMovementService,
+        private readonly UnitCodeSuggestionService $unitCodeSuggestionService,
     ) {}
 
     /**
@@ -103,15 +105,7 @@ class EquipmentUnitController extends Controller
                         : null,
                     'notes' => $unit->notes,
                 ]),
-            'equipmentOptions' => fn (): array => Equipment::query()
-                ->select(['id', 'name'])
-                ->orderBy('name')
-                ->get()
-                ->map(fn (Equipment $equipment): array => [
-                    'value' => (string) $equipment->id,
-                    'label' => $equipment->name,
-                ])
-                ->all(),
+            'equipmentOptions' => fn (): array => $this->unitCodeSuggestionService->equipmentOptions(),
             'filters' => [
                 'search' => $search,
                 'equipment_id' => $equipmentId > 0 ? (string) $equipmentId : '',
