@@ -9,9 +9,12 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
+    --font-heading:
+        var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
     --font-sans:
-        var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif,
+        var(--font-inter), ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
     --color-sidebar-ring: var(--sidebar-ring);
@@ -134,7 +137,37 @@
         @apply bg-background text-foreground;
     }
 
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        @apply font-heading;
+    }
+
     #app {
         @apply isolate;
+    }
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 10mm;
+    }
+
+    html,
+    body {
+        background: #ffffff !important;
+        color: #09090b !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    [data-slot='sidebar'],
+    [data-slot='sidebar-gap'],
+    [data-slot='sidebar-container'] {
+        display: none !important;
     }
 }

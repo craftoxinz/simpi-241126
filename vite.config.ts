@@ -13,8 +13,13 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
             refresh: true,
             fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
+                bunny('Inter', {
+                    weights: [400, 500, 600, 700],
+                    preload: [{ weight: 400 }, { weight: 500 }],
+                }),
+                bunny('Plus Jakarta Sans', {
+                    weights: [500, 600, 700],
+                    preload: [{ weight: 600 }, { weight: 700 }],
                 }),
             ],
         }),
