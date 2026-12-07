@@ -65,6 +65,14 @@ class EquipmentPhoto extends Model
     }
 
     /**
+     * Resolve the publicly accessible URL for a stored photo path.
+     */
+    public static function publicUrl(?string $path): ?string
+    {
+        return $path !== null ? Storage::disk('public')->url($path) : null;
+    }
+
+    /**
      * Get the publicly accessible URL for this photo.
      */
     public function url(): string

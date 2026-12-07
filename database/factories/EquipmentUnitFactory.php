@@ -29,7 +29,6 @@ class EquipmentUnitFactory extends Factory
             'status' => EquipmentUnitStatus::Available,
             'unit_condition' => EquipmentUnitCondition::Good,
             'purchase_price' => null,
-            'is_active' => true,
             'notes' => null,
         ];
     }
@@ -50,7 +49,7 @@ class EquipmentUnitFactory extends Factory
     public function inactive(): static
     {
         return $this->state(fn (array $attributes): array => [
-            'is_active' => false,
+            'status' => EquipmentUnitStatus::Inactive,
         ]);
     }
 

@@ -28,7 +28,7 @@ test('equipment belongs to a category and relates to units and ordered photos', 
         ->and($equipment->is_active)->toBeTrue();
 });
 
-test('equipment unit defaults to available status, good condition, and active rotation', function () {
+test('equipment unit defaults to available status and good condition', function () {
     $equipment = Equipment::factory()->create();
 
     $unit = EquipmentUnit::create([
@@ -38,7 +38,6 @@ test('equipment unit defaults to available status, good condition, and active ro
 
     expect($unit->status)->toBe(EquipmentUnitStatus::Available)
         ->and($unit->unit_condition)->toBe(EquipmentUnitCondition::Good)
-        ->and($unit->is_active)->toBeTrue()
         ->and($unit->purchase_price)->toBeNull();
 });
 
@@ -48,7 +47,8 @@ test('equipment seeder is idempotent and seeds initial camping gear and physical
     $this->seed(EquipmentSeeder::class);
 
     expect(Equipment::count())->toBe(5)
-        ->and(EquipmentUnit::count())->toBe(12);
+        ->and(EquipmentUnit::count())->toBe(12)
+        ->and(EquipmentPhoto::count())->toBe(0);
 
     $this->assertDatabaseHas('equipment', [
         'slug' => 'tenda-dome-eiger-4-orang',

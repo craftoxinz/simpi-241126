@@ -7,6 +7,7 @@ enum EquipmentUnitStatus: string
     case Available = 'available';
     case Rented = 'rented';
     case Maintenance = 'maintenance';
+    case Inactive = 'inactive';
 
     /**
      * Get the Indonesian display label for this unit status.
@@ -17,6 +18,7 @@ enum EquipmentUnitStatus: string
             self::Available => 'Tersedia',
             self::Rented => 'Disewa',
             self::Maintenance => 'Dalam Perawatan',
+            self::Inactive => 'Nonaktif',
         };
     }
 

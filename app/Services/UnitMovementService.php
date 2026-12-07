@@ -50,25 +50,23 @@ class UnitMovementService
                 ->lockForUpdate()
                 ->findOrFail($unit->id);
 
-            $previousActive = $lockedUnit->is_active;
             $previousStatus = $lockedUnit->status;
             $previousCondition = $lockedUnit->unit_condition;
 
-            $nextActive = array_key_exists('is_active', $attributes)
-                ? (bool) $attributes['is_active']
-                : $previousActive;
+            $rawNextStatus = $attributes['status'] ?? $previousStatus;
+            $nextStatus = $rawNextStatus instanceof EquipmentUnitStatus
+                ? $rawNextStatus
+                : EquipmentUnitStatus::from((string) $rawNextStatus);
 
-            if ($previousStatus === EquipmentUnitStatus::Rented && ! $nextActive) {
+            if ($previousStatus === EquipmentUnitStatus::Rented && $nextStatus === EquipmentUnitStatus::Inactive) {
                 throw ValidationException::withMessages([
-                    'is_active' => 'Unit yang sedang disewa tidak dapat dinonaktifkan sebelum dikembalikan.',
+                    'status' => 'Unit yang sedang disewa tidak dapat dinonaktifkan sebelum dikembalikan.',
                 ]);
             }
 
             $lockedUnit->update($attributes);
 
             $eventType = $this->resolveUpdateEventType(
-                previousActive: $previousActive,
-                nextActive: $lockedUnit->is_active,
                 previousStatus: $previousStatus,
                 nextStatus: $lockedUnit->status,
                 previousCondition: $previousCondition,
@@ -103,6 +101,12 @@ class UnitMovementService
             if ($lockedUnit->status === EquipmentUnitStatus::Rented) {
                 throw ValidationException::withMessages([
                     'unit' => 'Unit yang sedang disewa tidak dapat dihapus sebelum dikembalikan.',
+                ]);
+            }
+
+            if ($lockedUnit->status === EquipmentUnitStatus::Maintenance) {
+                throw ValidationException::withMessages([
+                    'unit' => 'Unit yang sedang dalam perawatan tidak dapat dihapus sebelum perawatan selesai atau unit dinonaktifkan.',
                 ]);
             }
 
@@ -172,7 +176,7 @@ class UnitMovementService
         ?EquipmentUnitCondition $condition,
         array &$updates,
     ): void {
-        if (! $unit->is_active || $unit->status !== EquipmentUnitStatus::Available) {
+        if ($unit->status !== EquipmentUnitStatus::Available) {
             throw ValidationException::withMessages([
                 'type' => 'Hanya unit aktif yang tersedia yang dapat dikirim ke perawatan.',
             ]);
@@ -195,7 +199,7 @@ class UnitMovementService
         ?EquipmentUnitCondition $condition,
         array &$updates,
     ): void {
-        if (! $unit->is_active || $unit->status !== EquipmentUnitStatus::Maintenance) {
+        if ($unit->status !== EquipmentUnitStatus::Maintenance) {
             throw ValidationException::withMessages([
                 'type' => 'Hanya unit yang sedang dalam perawatan yang dapat diselesaikan perawatannya.',
             ]);
@@ -206,7 +210,7 @@ class UnitMovementService
     }
 
     /**
-     * Validate and prepare attributes for removing a unit from active rental rotation.
+     * Validate and prepare attributes for deactivating a unit.
      *
      * @param  array<string, mixed>  $updates
      */
@@ -215,20 +219,19 @@ class UnitMovementService
         ?EquipmentUnitCondition $condition,
         array &$updates,
     ): void {
-        if (! $unit->is_active) {
+        if ($unit->status === EquipmentUnitStatus::Inactive) {
             throw ValidationException::withMessages([
-                'type' => 'Unit ini sudah berada di luar rotasi sewa.',
+                'type' => 'Unit ini sudah berstatus nonaktif.',
             ]);
         }
 
         if ($unit->status === EquipmentUnitStatus::Rented) {
             throw ValidationException::withMessages([
-                'type' => 'Unit yang sedang disewa tidak dapat dikeluarkan dari rotasi sebelum dikembalikan.',
+                'type' => 'Unit yang sedang disewa tidak dapat dinonaktifkan sebelum dikembalikan.',
             ]);
         }
 
-        $updates['is_active'] = false;
-        $updates['status'] = EquipmentUnitStatus::Available;
+        $updates['status'] = EquipmentUnitStatus::Inactive;
 
         if ($condition !== null) {
             $updates['unit_condition'] = $condition;
@@ -236,7 +239,7 @@ class UnitMovementService
     }
 
     /**
-     * Validate and prepare attributes for returning an inactive unit back to rental rotation.
+     * Validate and prepare attributes for reactivating an inactive unit.
      *
      * @param  array<string, mixed>  $updates
      */
@@ -245,13 +248,12 @@ class UnitMovementService
         ?EquipmentUnitCondition $condition,
         array &$updates,
     ): void {
-        if ($unit->is_active) {
+        if ($unit->status !== EquipmentUnitStatus::Inactive) {
             throw ValidationException::withMessages([
-                'type' => 'Unit ini sudah aktif dalam rotasi sewa.',
+                'type' => 'Unit ini sudah aktif.',
             ]);
         }
 
-        $updates['is_active'] = true;
         $updates['status'] = EquipmentUnitStatus::Available;
 
         if ($condition !== null) {
@@ -263,18 +265,16 @@ class UnitMovementService
      * Determine which ledger event should be recorded for a direct unit edit.
      */
     protected function resolveUpdateEventType(
-        bool $previousActive,
-        bool $nextActive,
         EquipmentUnitStatus $previousStatus,
         EquipmentUnitStatus $nextStatus,
         EquipmentUnitCondition $previousCondition,
         EquipmentUnitCondition $nextCondition,
     ): ?UnitEventType {
-        if ($previousActive && ! $nextActive) {
+        if ($previousStatus !== EquipmentUnitStatus::Inactive && $nextStatus === EquipmentUnitStatus::Inactive) {
             return UnitEventType::Deactivated;
         }
 
-        if (! $previousActive && $nextActive) {
+        if ($previousStatus === EquipmentUnitStatus::Inactive && $nextStatus !== EquipmentUnitStatus::Inactive) {
             return UnitEventType::Reactivated;
         }
 

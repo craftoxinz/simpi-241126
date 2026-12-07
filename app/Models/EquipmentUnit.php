@@ -22,7 +22,6 @@ use Illuminate\Support\Carbon;
  * @property EquipmentUnitStatus $status
  * @property EquipmentUnitCondition $unit_condition
  * @property string|null $purchase_price
- * @property bool $is_active
  * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -37,7 +36,6 @@ use Illuminate\Support\Carbon;
     'status',
     'unit_condition',
     'purchase_price',
-    'is_active',
     'notes',
 ])]
 class EquipmentUnit extends Model
@@ -53,7 +51,6 @@ class EquipmentUnit extends Model
     protected $attributes = [
         'status' => EquipmentUnitStatus::Available->value,
         'unit_condition' => EquipmentUnitCondition::Good->value,
-        'is_active' => true,
     ];
 
     /**
@@ -67,7 +64,6 @@ class EquipmentUnit extends Model
             'status' => EquipmentUnitStatus::class,
             'unit_condition' => EquipmentUnitCondition::class,
             'purchase_price' => 'decimal:2',
-            'is_active' => 'boolean',
         ];
     }
 

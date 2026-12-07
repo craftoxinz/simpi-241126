@@ -23,7 +23,7 @@ enum UnitEventType: string
             self::StockIn => 'Unit Baru Masuk',
             self::MaintenanceOut => 'Keluar Perawatan',
             self::MaintenanceIn => 'Selesai Perawatan',
-            self::Deactivated => 'Dikeluarkan dari Rotasi',
+            self::Deactivated => 'Dinonaktifkan',
             self::Reactivated => 'Diaktifkan Kembali',
             self::Retired => 'Unit Diarsipkan',
             self::ConditionUpdated => 'Pembaruan Kondisi',
@@ -38,9 +38,10 @@ enum UnitEventType: string
     public function direction(): UnitEventDirection
     {
         return match ($this) {
-            self::StockIn, self::MaintenanceIn, self::Reactivated, self::Return => UnitEventDirection::In,
-            self::MaintenanceOut, self::Deactivated, self::Retired, self::Handover => UnitEventDirection::Out,
-            self::ConditionUpdated => UnitEventDirection::Neutral,
+            self::StockIn, self::MaintenanceIn, self::Return => UnitEventDirection::In,
+            self::MaintenanceOut, self::Retired, self::Handover => UnitEventDirection::Out,
+            self::Deactivated, self::Reactivated => UnitEventDirection::Status,
+            self::ConditionUpdated => UnitEventDirection::Audit,
         };
     }
 
