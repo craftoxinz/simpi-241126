@@ -156,7 +156,9 @@ export function DataTablePagination<T>({
                                 type="button"
                                 variant="outline"
                                 size="icon-sm"
-                                disabled={!pagination.prev_page_url}
+                                disabled={
+                                    isFirstPage || !pagination.prev_page_url
+                                }
                                 onClick={() =>
                                     onPageChange(pagination.prev_page_url)
                                 }
@@ -172,7 +174,9 @@ export function DataTablePagination<T>({
                                 type="button"
                                 variant="outline"
                                 size="icon-sm"
-                                disabled={!pagination.next_page_url}
+                                disabled={
+                                    isLastPage || !pagination.next_page_url
+                                }
                                 onClick={() =>
                                     onPageChange(pagination.next_page_url)
                                 }

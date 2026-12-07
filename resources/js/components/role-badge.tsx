@@ -3,15 +3,14 @@ import { Badge } from '@/components/ui/badge';
 import type { UserRole } from '@/types';
 
 const roleBadgeClasses: Record<UserRole, string> = {
-    admin: 'border-role-admin-border bg-role-admin text-role-admin-foreground',
+    admin: 'bg-rose-100 text-rose-900 dark:bg-rose-900/75 dark:text-rose-100',
     owner_manager:
-        'border-role-owner-border bg-role-owner text-role-owner-foreground',
+        'bg-amber-100 text-amber-900 dark:bg-yellow-900/75 dark:text-amber-100',
     cashier:
-        'border-role-cashier-border bg-role-cashier text-role-cashier-foreground',
+        'bg-orange-100 text-orange-900 dark:bg-orange-900/75 dark:text-orange-100',
     warehouse_staff:
-        'border-role-warehouse-border bg-role-warehouse text-role-warehouse-foreground',
-    customer:
-        'border-role-customer-border bg-role-customer text-role-customer-foreground',
+        'bg-stone-200/80 text-stone-800 dark:bg-stone-700/80 dark:text-stone-100',
+    customer: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200',
 };
 
 type RoleBadgeProps = {
@@ -22,10 +21,7 @@ type RoleBadgeProps = {
 
 export function RoleBadge({ role, label, className }: RoleBadgeProps) {
     return (
-        <Badge
-            variant="outline"
-            className={cn('px-2.5', roleBadgeClasses[role], className)}
-        >
+        <Badge className={cn('px-2.5', roleBadgeClasses[role], className)}>
             {label}
         </Badge>
     );
