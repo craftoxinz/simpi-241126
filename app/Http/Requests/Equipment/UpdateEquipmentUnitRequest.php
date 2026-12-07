@@ -37,7 +37,6 @@ class UpdateEquipmentUnitRequest extends FormRequest
         $payload = [
             'unit_code' => $unitCode,
             'notes' => $notes !== '' ? $notes : null,
-            'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
         ];
 
         if ($this->user()?->can('managePurchasePrice', EquipmentUnit::class)) {
@@ -61,7 +60,6 @@ class UpdateEquipmentUnitRequest extends FormRequest
             'unit_code' => ['required', 'string', 'max:50', 'regex:/^[A-Z0-9]+(?:[-_][A-Z0-9]+)*$/', Rule::unique(EquipmentUnit::class)->ignore($unit->id)],
             'status' => ['required', Rule::enum(EquipmentUnitStatus::class)],
             'unit_condition' => ['required', Rule::enum(EquipmentUnitCondition::class)],
-            'is_active' => ['required', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
 
@@ -84,7 +82,6 @@ class UpdateEquipmentUnitRequest extends FormRequest
             'status' => 'status unit',
             'unit_condition' => 'kondisi unit',
             'purchase_price' => 'harga beli',
-            'is_active' => 'status rotasi',
             'notes' => 'catatan',
         ];
     }

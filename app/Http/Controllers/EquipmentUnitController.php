@@ -34,7 +34,6 @@ class EquipmentUnitController extends Controller
         $equipmentId = $request->integer('equipment_id');
         $status = $request->string('status')->trim()->value();
         $condition = $request->string('condition')->trim()->value();
-        $active = $request->string('active')->trim()->value();
         $perPage = $request->integer('per_page', 10);
 
         if (! in_array($status, array_column(EquipmentUnitStatus::cases(), 'value'), true)) {
@@ -55,10 +54,6 @@ class EquipmentUnitController extends Controller
             $condition = '';
         }
 
-        if (! in_array($active, ['active', 'inactive'], true)) {
-            $active = '';
-        }
-
         if (! in_array($perPage, [10, 20, 30, 50], true)) {
             $perPage = 10;
         }
@@ -74,13 +69,12 @@ class EquipmentUnitController extends Controller
                 'status',
                 'unit_condition',
                 'purchase_price',
-                'is_active',
                 'notes',
                 'created_at',
                 'updated_at',
             ])
             ->with([
-                'equipment:id,category_id,name',
+                'equipment:id,category_id,name,slug',
                 'equipment.category:id,name,icon',
             ])
             ->when($search !== '', function (Builder $query) use ($search): void {
@@ -104,7 +98,6 @@ class EquipmentUnitController extends Controller
 
                 $query->where('unit_condition', $condition);
             })
-            ->when($active !== '', fn (Builder $query): Builder => $query->where('is_active', $active === 'active'))
             ->orderBy('unit_code')
             ->orderBy('id')
             ->paginate($perPage)
@@ -112,6 +105,7 @@ class EquipmentUnitController extends Controller
             ->through(fn (EquipmentUnit $unit): array => [
                 'id' => $unit->id,
                 'equipment_id' => $unit->equipment_id,
+                'equipment_slug' => $unit->equipment->slug,
                 'equipment_name' => $unit->equipment->name,
                 'category_name' => $unit->equipment->category->name,
                 'category_icon' => $unit->equipment->category->icon,
@@ -123,7 +117,6 @@ class EquipmentUnitController extends Controller
                 'purchase_price' => $canManagePurchasePrice && $unit->purchase_price !== null
                     ? (float) $unit->purchase_price
                     : null,
-                'is_active' => $unit->is_active,
                 'notes' => $unit->notes,
                 'created_at' => $unit->created_at?->toISOString(),
                 'updated_at' => $unit->updated_at?->toISOString(),
@@ -134,10 +127,10 @@ class EquipmentUnitController extends Controller
             ->whereHas('equipment')
             ->toBase()
             ->selectRaw('COUNT(*) as total')
-            ->selectRaw('SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active')
-            ->selectRaw('SUM(CASE WHEN is_active = 1 AND status = ? THEN 1 ELSE 0 END) as available', [EquipmentUnitStatus::Available->value])
-            ->selectRaw('SUM(CASE WHEN is_active = 1 AND status = ? THEN 1 ELSE 0 END) as rented', [EquipmentUnitStatus::Rented->value])
-            ->selectRaw('SUM(CASE WHEN is_active = 1 AND status = ? THEN 1 ELSE 0 END) as maintenance', [EquipmentUnitStatus::Maintenance->value])
+            ->selectRaw('SUM(CASE WHEN status != ? THEN 1 ELSE 0 END) as active', [EquipmentUnitStatus::Inactive->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as available', [EquipmentUnitStatus::Available->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as rented', [EquipmentUnitStatus::Rented->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as maintenance', [EquipmentUnitStatus::Maintenance->value])
             ->selectRaw('SUM(CASE WHEN unit_condition IN (?, ?) THEN 1 ELSE 0 END) as damaged', $damagedConditions)
             ->first();
 
@@ -159,7 +152,6 @@ class EquipmentUnitController extends Controller
                 'equipment_id' => $equipmentId > 0 ? (string) $equipmentId : '',
                 'status' => $status,
                 'condition' => $condition,
-                'active' => $active,
             ],
             'stats' => [
                 'total' => (int) ($stats->total ?? 0),

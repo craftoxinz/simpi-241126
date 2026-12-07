@@ -47,8 +47,8 @@ class EquipmentUnitMovementController extends Controller
         $message = match ($type) {
             UnitEventType::MaintenanceOut => "Unit {$unit->unit_code} dikirim ke perawatan.",
             UnitEventType::MaintenanceIn => "Perawatan unit {$unit->unit_code} selesai dan kembali tersedia.",
-            UnitEventType::Deactivated => "Unit {$unit->unit_code} dikeluarkan dari rotasi sewa.",
-            UnitEventType::Reactivated => "Unit {$unit->unit_code} diaktifkan kembali ke rotasi sewa.",
+            UnitEventType::Deactivated => "Unit {$unit->unit_code} dinonaktifkan.",
+            UnitEventType::Reactivated => "Unit {$unit->unit_code} diaktifkan kembali.",
             default => 'Mutasi unit berhasil dicatat.',
         };
 

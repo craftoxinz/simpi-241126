@@ -36,13 +36,18 @@ class UpdateEquipmentRequest extends FormRequest
         $specifications = $this->string('specifications')->trim()->value();
         $capacity = $this->string('capacity')->trim()->value();
 
+        $slugSource = $rawSlug !== '' ? $rawSlug : $name;
+
+        $equipment = $this->route('equipment');
+        $defaultIsActive = $equipment instanceof Equipment ? $equipment->is_active : true;
+
         $this->merge([
             'name' => $name,
-            'slug' => $rawSlug !== '' ? Str::slug($rawSlug) : Str::slug($name),
+            'slug' => Str::slug($slugSource, dictionary: ['&' => 'dan']),
             'description' => $description !== '' ? $description : null,
             'specifications' => $specifications !== '' ? $specifications : null,
             'capacity' => $capacity !== '' ? $capacity : null,
-            'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
+            'is_active' => $this->has('is_active') ? $this->boolean('is_active') : $defaultIsActive,
         ]);
     }
 
