@@ -1,75 +1,63 @@
 import {
     AlertTriangle,
     ArrowDownLeft,
+    ArrowLeftRight,
     ArrowUpRight,
     CheckCircle2,
-    CircleOff,
     ClipboardCheck,
-    Clock,
     Eye,
     EyeOff,
     ShieldAlert,
-    Wrench,
 } from 'lucide-react';
 import type {
     EquipmentUnitCondition,
     EquipmentUnitStatus,
     UnitEventDirection,
 } from '@/components/equipment/types';
+import { StatusIndicator } from '@/components/status-indicator';
 import { Badge } from '@/components/ui/badge';
 
 export function CatalogStatusBadge({ isActive }: { isActive: boolean }) {
-    if (isActive) {
-        return (
-            <Badge variant="outline">
-                <Eye data-icon="inline-start" />
-                Tampil
-            </Badge>
-        );
-    }
-
     return (
-        <Badge variant="secondary">
-            <EyeOff data-icon="inline-start" />
-            Tersembunyi
+        <Badge variant="outline">
+            {isActive ? (
+                <Eye data-icon="inline-start" />
+            ) : (
+                <EyeOff data-icon="inline-start" />
+            )}
+            {isActive ? 'Tampil' : 'Tersembunyi'}
         </Badge>
     );
 }
 
-export function UnitStatusBadge({
+export function UnitStatusIndicator({
     status,
     label,
 }: {
     status: EquipmentUnitStatus;
     label: string;
 }) {
+    if (status === 'inactive') {
+        return <StatusIndicator tone="neutral">{label}</StatusIndicator>;
+    }
+
     if (status === 'maintenance') {
         return (
-            <Badge
-                variant="outline"
-                className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-            >
-                <Wrench data-icon="inline-start" />
+            <StatusIndicator tone="warning" halo ping>
                 {label}
-            </Badge>
+            </StatusIndicator>
         );
     }
 
     if (status === 'rented') {
         return (
-            <Badge variant="secondary">
-                <Clock data-icon="inline-start" />
+            <StatusIndicator tone="info" halo ping>
                 {label}
-            </Badge>
+            </StatusIndicator>
         );
     }
 
-    return (
-        <Badge variant="outline">
-            <CheckCircle2 data-icon="inline-start" />
-            {label}
-        </Badge>
-    );
+    return <StatusIndicator tone="success">{label}</StatusIndicator>;
 }
 
 export function UnitConditionBadge({
@@ -81,7 +69,7 @@ export function UnitConditionBadge({
 }) {
     if (condition === 'major_damage') {
         return (
-            <Badge variant="destructive">
+            <Badge className="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">
                 <ShieldAlert data-icon="inline-start" />
                 {label}
             </Badge>
@@ -90,7 +78,7 @@ export function UnitConditionBadge({
 
     if (condition === 'minor_damage') {
         return (
-            <Badge variant="secondary">
+            <Badge className="bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
                 <AlertTriangle data-icon="inline-start" />
                 {label}
             </Badge>
@@ -98,60 +86,34 @@ export function UnitConditionBadge({
     }
 
     return (
-        <Badge variant="outline">
+        <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
             <CheckCircle2 data-icon="inline-start" />
             {label}
         </Badge>
     );
 }
 
-export function UnitRotationBadge({ isActive }: { isActive: boolean }) {
-    if (isActive) {
-        return <Badge variant="outline">Dalam Rotasi</Badge>;
-    }
-
-    return (
-        <Badge variant="destructive">
-            <CircleOff data-icon="inline-start" />
-            Nonaktif
-        </Badge>
-    );
-}
-
 export function UnitEventBadge({
     direction,
+    directionLabel,
     label,
 }: {
     direction: UnitEventDirection;
+    directionLabel?: string;
     label: string;
 }) {
-    if (direction === 'in') {
-        return (
-            <Badge
-                variant="outline"
-                className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-            >
-                <ArrowDownLeft data-icon="inline-start" />
-                {label}
-            </Badge>
-        );
-    }
-
-    if (direction === 'out') {
-        return (
-            <Badge
-                variant="outline"
-                className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-            >
-                <ArrowUpRight data-icon="inline-start" />
-                {label}
-            </Badge>
-        );
-    }
+    const Icon =
+        direction === 'in'
+            ? ArrowDownLeft
+            : direction === 'out'
+              ? ArrowUpRight
+              : direction === 'status'
+                ? ArrowLeftRight
+                : ClipboardCheck;
 
     return (
-        <Badge variant="secondary">
-            <ClipboardCheck data-icon="inline-start" />
+        <Badge variant="outline" title={directionLabel}>
+            <Icon data-icon="inline-start" />
             {label}
         </Badge>
     );

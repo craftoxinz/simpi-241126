@@ -9,11 +9,15 @@ export type SelectOption = {
     label: string;
 };
 
-export type EquipmentUnitStatus = 'available' | 'rented' | 'maintenance';
+export type EquipmentUnitStatus =
+    | 'available'
+    | 'rented'
+    | 'maintenance'
+    | 'inactive';
 
 export type EquipmentUnitCondition = 'good' | 'minor_damage' | 'major_damage';
 
-export type UnitEventDirection = 'in' | 'out' | 'neutral';
+export type UnitEventDirection = 'in' | 'out' | 'status' | 'audit';
 
 export type UnitEventType =
     | 'stock_in'
@@ -48,16 +52,12 @@ export type EquipmentBase = {
     price_per_day: number;
     is_active: boolean;
     primary_photo_url: string | null;
-    created_at: string | null;
-    updated_at: string | null;
 };
 
 export type EquipmentListItem = EquipmentBase & {
     units_count: number;
-    active_units_count: number;
     available_units_count: number;
     rented_units_count: number;
-    photos_count: number;
 };
 
 export type EquipmentUnitItem = {
@@ -68,14 +68,14 @@ export type EquipmentUnitItem = {
     unit_condition: EquipmentUnitCondition;
     unit_condition_label: string;
     purchase_price: number | null;
-    is_active: boolean;
     notes: string | null;
-    created_at: string | null;
-    updated_at: string | null;
+    created_at?: string | null;
+    updated_at?: string | null;
 };
 
 export type GlobalEquipmentUnitItem = EquipmentUnitItem & {
     equipment_id: number;
+    equipment_slug: string;
     equipment_name: string;
     category_name: string | null;
     category_icon: string | null;
@@ -83,11 +83,9 @@ export type GlobalEquipmentUnitItem = EquipmentUnitItem & {
 
 export type EquipmentPhotoItem = {
     id: number;
-    path: string;
     url: string;
     sort_order: number;
     is_primary: boolean;
-    created_at: string | null;
 };
 
 export type EquipmentUnitEventItem = {
@@ -108,6 +106,7 @@ export type EquipmentUnitEventItem = {
 
 export type InventoryLogItem = EquipmentUnitEventItem & {
     equipment_id: number;
+    equipment_slug: string;
     equipment_name: string;
     equipment_archived: boolean;
 };

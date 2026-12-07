@@ -1,24 +1,18 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
-    Boxes,
-    CheckCircle2,
     EllipsisVertical,
     Eye,
-    EyeOff,
-    Images,
     Package,
     Pencil,
     Plus,
     RotateCcw,
     Search,
     Tag,
-    Tags,
     Trash2,
     X,
 } from 'lucide-react';
 import { useState } from 'react';
 import EquipmentController from '@/actions/App/Http/Controllers/EquipmentController';
-import EquipmentUnitController from '@/actions/App/Http/Controllers/EquipmentUnitController';
 import {
     DataTablePagination,
     type PaginatedData,
@@ -29,7 +23,6 @@ import type {
     CategoryOption,
     EquipmentListItem,
 } from '@/components/equipment/types';
-import { StatCard, StatCardGrid } from '@/components/stat-card';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -80,6 +73,7 @@ import { useDebouncedCallback } from '@/hooks/use-debounced-callback';
 import { resolveCategoryIcon } from '@/lib/category-icons';
 import { formatRupiah } from '@/lib/format';
 import { index as equipmentIndex } from '@/routes/equipment';
+import equipmentPlaceholder from '../../../images/equipment-placeholder.svg';
 
 type Filters = {
     search: string;
@@ -87,20 +81,10 @@ type Filters = {
     status: string;
 };
 
-type CatalogStats = {
-    total_equipment: number;
-    active_equipment: number;
-    categories_used: number;
-    with_available_stock: number;
-    without_units: number;
-    with_photos: number;
-};
-
 type Props = {
     equipment: PaginatedData<EquipmentListItem>;
     categories: CategoryOption[];
     filters: Filters;
-    stats: CatalogStats;
 };
 
 const statusFilterItems = [
@@ -109,25 +93,31 @@ const statusFilterItems = [
     { label: 'Tersembunyi', value: 'inactive' },
 ];
 
-function calculatePercentage(part: number, total: number): number {
-    if (total === 0) {
-        return 0;
-    }
-
-    return Math.round((part / total) * 100);
-}
-
 export default function EquipmentIndex({
     equipment,
     categories,
     filters,
-    stats,
 }: Props) {
+    const normalizedCategoryFilter = filters.category_id || 'all';
+    const normalizedStatusFilter = filters.status || 'all';
+
     const [search, setSearch] = useState(filters.search);
-    const [categoryFilter, setCategoryFilter] = useState(
-        filters.category_id || 'all',
+    const [previousFiltersSearch, setPreviousFiltersSearch] = useState(
+        filters.search,
     );
-    const [statusFilter, setStatusFilter] = useState(filters.status || 'all');
+    const [lastRequestedSearch, setLastRequestedSearch] = useState<
+        string | null
+    >(null);
+    const [categoryFilter, setCategoryFilter] = useState(
+        normalizedCategoryFilter,
+    );
+    const [previousCategoryFilter, setPreviousCategoryFilter] = useState(
+        normalizedCategoryFilter,
+    );
+    const [statusFilter, setStatusFilter] = useState(normalizedStatusFilter);
+    const [previousStatusFilter, setPreviousStatusFilter] = useState(
+        normalizedStatusFilter,
+    );
 
     const [formSheetOpen, setFormSheetOpen] = useState(false);
     const [editingEquipment, setEditingEquipment] =
@@ -135,7 +125,40 @@ export default function EquipmentIndex({
     const [deleteTarget, setDeleteTarget] = useState<EquipmentListItem | null>(
         null,
     );
+    const [lastDeleteTarget, setLastDeleteTarget] =
+        useState<EquipmentListItem | null>(null);
     const [deleting, setDeleting] = useState(false);
+
+    if (previousFiltersSearch !== filters.search) {
+        setPreviousFiltersSearch(filters.search);
+
+        if (filters.search === lastRequestedSearch) {
+            setLastRequestedSearch(null);
+        } else {
+            setLastRequestedSearch(null);
+            setSearch(filters.search);
+        }
+    }
+
+    if (previousCategoryFilter !== normalizedCategoryFilter) {
+        setPreviousCategoryFilter(normalizedCategoryFilter);
+        setCategoryFilter(normalizedCategoryFilter);
+    }
+
+    if (previousStatusFilter !== normalizedStatusFilter) {
+        setPreviousStatusFilter(normalizedStatusFilter);
+        setStatusFilter(normalizedStatusFilter);
+    }
+
+    if (deleteTarget !== null && deleteTarget !== lastDeleteTarget) {
+        setLastDeleteTarget(deleteTarget);
+    }
+
+    const displayDeleteTarget = deleteTarget ?? lastDeleteTarget;
+    const hasAppliedFilters =
+        filters.search !== '' ||
+        filters.category_id !== '' ||
+        filters.status !== '';
 
     const applyFilters = (next: {
         search: string;
@@ -143,11 +166,12 @@ export default function EquipmentIndex({
         status: string;
         perPage?: number;
     }) => {
+        const trimmedSearch = next.search.trim();
         const query: Record<string, string | number> = {};
         const perPage = next.perPage ?? equipment.per_page;
 
-        if (next.search.trim() !== '') {
-            query.search = next.search.trim();
+        if (trimmedSearch !== '') {
+            query.search = trimmedSearch;
         }
 
         if (next.categoryId !== 'all') {
@@ -162,10 +186,15 @@ export default function EquipmentIndex({
             query.per_page = perPage;
         }
 
+        if (trimmedSearch !== filters.search) {
+            setLastRequestedSearch(trimmedSearch);
+        }
+
         router.get(
             EquipmentController.index.url({ query }),
             {},
             {
+                only: ['equipment', 'filters'],
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
@@ -240,18 +269,14 @@ export default function EquipmentIndex({
         setSearch('');
         setCategoryFilter('all');
         setStatusFilter('all');
-        const query =
-            equipment.per_page !== 10 ? { per_page: equipment.per_page } : {};
 
-        router.get(
-            EquipmentController.index.url({ query }),
-            {},
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
-        );
+        if (hasAppliedFilters) {
+            applyFilters({
+                search: '',
+                categoryId: 'all',
+                status: 'all',
+            });
+        }
     };
 
     const handlePageChange = (url: string | null) => {
@@ -259,10 +284,17 @@ export default function EquipmentIndex({
             return;
         }
 
+        debouncedSearch.cancel();
+
+        if (search !== filters.search) {
+            setSearch(filters.search);
+        }
+
         router.get(
             url,
             {},
             {
+                only: ['equipment', 'filters'],
                 preserveState: true,
                 preserveScroll: true,
             },
@@ -280,16 +312,19 @@ export default function EquipmentIndex({
     };
 
     const handleConfirmDelete = () => {
-        if (!deleteTarget) {
+        if (!deleteTarget || deleting) {
             return;
         }
 
         setDeleting(true);
         router.delete(EquipmentController.destroy.url(deleteTarget.id), {
+            only: ['equipment'],
             preserveScroll: true,
+            onSuccess: () => {
+                setDeleteTarget(null);
+            },
             onFinish: () => {
                 setDeleting(false);
-                setDeleteTarget(null);
             },
         });
     };
@@ -306,35 +341,6 @@ export default function EquipmentIndex({
         search.trim() !== '' ||
         categoryFilter !== 'all' ||
         statusFilter !== 'all';
-
-    const hiddenEquipmentCount = stats.total_equipment - stats.active_equipment;
-    const unavailableStockCount =
-        stats.total_equipment - stats.with_available_stock;
-    const missingPhotoCount = stats.total_equipment - stats.with_photos;
-
-    const activePercent = calculatePercentage(
-        stats.active_equipment,
-        stats.total_equipment,
-    );
-    const readyStockPercent = calculatePercentage(
-        stats.with_available_stock,
-        stats.total_equipment,
-    );
-    const photoPercent = calculatePercentage(
-        stats.with_photos,
-        stats.total_equipment,
-    );
-
-    const stockHighlight =
-        stats.total_equipment === 0
-            ? 'Menunggu data alat'
-            : unavailableStockCount === 0
-              ? 'Semua jenis alat siap disewa'
-              : stats.without_units === unavailableStockCount
-                ? `${stats.without_units} alat belum punya unit`
-                : stats.without_units > 0
-                  ? `${unavailableStockCount} stok habis · ${stats.without_units} tanpa unit`
-                  : `${unavailableStockCount} jenis alat stok kosong`;
 
     return (
         <>
@@ -358,88 +364,6 @@ export default function EquipmentIndex({
                     </Button>
                 </div>
 
-                <StatCardGrid>
-                    <StatCard
-                        label="Total Jenis Alat"
-                        value={stats.total_equipment.toLocaleString('id-ID')}
-                        badge={{
-                            label: `${stats.categories_used} kategori`,
-                            icon: Tags,
-                        }}
-                        highlight={
-                            stats.total_equipment === 0
-                                ? 'Belum ada data alat'
-                                : `Tersebar di ${stats.categories_used} kategori alat`
-                        }
-                        highlightIcon={Package}
-                        description="Jenis dan model peralatan terdaftar"
-                    />
-
-                    <StatCard
-                        label="Tampil di Katalog"
-                        value={stats.active_equipment.toLocaleString('id-ID')}
-                        badge={{
-                            label: `${activePercent}%`,
-                            icon: Eye,
-                        }}
-                        highlight={
-                            stats.total_equipment === 0
-                                ? 'Belum ada alat tampil'
-                                : hiddenEquipmentCount === 0
-                                  ? 'Semua alat tampil di katalog'
-                                  : `${hiddenEquipmentCount} alat tersembunyi`
-                        }
-                        highlightIcon={
-                            hiddenEquipmentCount === 0 &&
-                            stats.total_equipment > 0
-                                ? CheckCircle2
-                                : EyeOff
-                        }
-                        description="Model alat yang dipublikasikan ke penyewa"
-                    />
-
-                    <StatCard
-                        label="Stok Siap Sewa"
-                        value={stats.with_available_stock.toLocaleString(
-                            'id-ID',
-                        )}
-                        badge={{
-                            label: `${readyStockPercent}%`,
-                            icon: Boxes,
-                        }}
-                        highlight={stockHighlight}
-                        highlightIcon={
-                            unavailableStockCount === 0 &&
-                            stats.total_equipment > 0
-                                ? CheckCircle2
-                                : Boxes
-                        }
-                        description="Jenis alat dengan minimal 1 unit tersedia"
-                    />
-
-                    <StatCard
-                        label="Galeri Foto Lengkap"
-                        value={stats.with_photos.toLocaleString('id-ID')}
-                        badge={{
-                            label: `${photoPercent}%`,
-                            icon: Images,
-                        }}
-                        highlight={
-                            stats.total_equipment === 0
-                                ? 'Belum ada foto katalog'
-                                : missingPhotoCount === 0
-                                  ? 'Semua alat sudah berfoto'
-                                  : `${missingPhotoCount} alat belum punya foto`
-                        }
-                        highlightIcon={
-                            missingPhotoCount === 0 && stats.total_equipment > 0
-                                ? CheckCircle2
-                                : Images
-                        }
-                        description="Memiliki foto utama untuk tampilan katalog"
-                    />
-                </StatCardGrid>
-
                 <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                     <div className="relative flex-1 sm:max-w-sm">
                         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -448,7 +372,7 @@ export default function EquipmentIndex({
                             onChange={(event) =>
                                 handleSearchChange(event.target.value)
                             }
-                            placeholder="Cari nama alat, slug, kapasitas..."
+                            placeholder="Cari nama alat atau kapasitas..."
                             className="pr-9 pl-9"
                             aria-label="Cari inventaris alat"
                         />
@@ -456,7 +380,7 @@ export default function EquipmentIndex({
                             <button
                                 type="button"
                                 onClick={handleClearSearch}
-                                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+                                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                                 aria-label="Hapus pencarian"
                             >
                                 <X className="size-4" />
@@ -496,7 +420,7 @@ export default function EquipmentIndex({
                     >
                         <SelectTrigger
                             className="w-full sm:w-44"
-                            aria-label="Filter status katalog"
+                            aria-label="Filter status"
                         >
                             <SelectValue />
                         </SelectTrigger>
@@ -534,18 +458,18 @@ export default function EquipmentIndex({
                                     <Package />
                                 </EmptyMedia>
                                 <EmptyTitle>
-                                    {hasActiveFilters
+                                    {hasAppliedFilters
                                         ? 'Tidak ada alat yang cocok'
                                         : 'Belum ada data alat'}
                                 </EmptyTitle>
                                 <EmptyDescription>
-                                    {hasActiveFilters
+                                    {hasAppliedFilters
                                         ? 'Coba ubah kata kunci pencarian atau reset filter untuk melihat peralatan lainnya.'
                                         : 'Tambahkan jenis alat pertama lalu daftarkan unit fisik dan fotonya.'}
                                 </EmptyDescription>
                             </EmptyHeader>
                             <EmptyContent>
-                                {hasActiveFilters ? (
+                                {hasAppliedFilters ? (
                                     <Button
                                         variant="outline"
                                         onClick={handleResetFilters}
@@ -578,7 +502,7 @@ export default function EquipmentIndex({
                                         Stok Unit
                                     </TableHead>
                                     <TableHead className="px-4 py-3">
-                                        Status Katalog
+                                        Status
                                     </TableHead>
                                     <TableHead className="w-12 px-4 py-3 text-right">
                                         <span className="sr-only">Aksi</span>
@@ -595,51 +519,46 @@ export default function EquipmentIndex({
                                         <TableRow key={item.id}>
                                             <TableCell className="px-4 py-3.5">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/50 text-muted-foreground">
-                                                        {item.primary_photo_url ? (
-                                                            <img
-                                                                src={
-                                                                    item.primary_photo_url
+                                                    <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/50">
+                                                        <img
+                                                            src={
+                                                                item.primary_photo_url ??
+                                                                equipmentPlaceholder
+                                                            }
+                                                            alt={item.name}
+                                                            className="size-full object-cover"
+                                                            loading="lazy"
+                                                            decoding="async"
+                                                            onError={(
+                                                                event,
+                                                            ) => {
+                                                                if (
+                                                                    event.currentTarget.getAttribute(
+                                                                        'src',
+                                                                    ) !==
+                                                                    equipmentPlaceholder
+                                                                ) {
+                                                                    event.currentTarget.src =
+                                                                        equipmentPlaceholder;
                                                                 }
-                                                                alt={item.name}
-                                                                className="size-full object-cover"
-                                                                loading="lazy"
-                                                            />
-                                                        ) : (
-                                                            <Package className="size-4" />
-                                                        )}
+                                                            }}
+                                                        />
                                                     </div>
                                                     <div className="flex min-w-0 flex-col gap-0.5">
                                                         <Link
                                                             href={EquipmentController.show(
-                                                                item.id,
+                                                                item.slug,
                                                             )}
                                                             prefetch
                                                             className="truncate font-medium text-foreground hover:underline"
                                                         >
                                                             {item.name}
                                                         </Link>
-                                                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                                                            {item.capacity && (
-                                                                <span>
-                                                                    {
-                                                                        item.capacity
-                                                                    }
-                                                                </span>
-                                                            )}
-                                                            {item.capacity && (
-                                                                <span aria-hidden="true">
-                                                                    ·
-                                                                </span>
-                                                            )}
-                                                            <span className="inline-flex items-center gap-1 tabular-nums">
-                                                                <Images className="size-3" />
-                                                                {
-                                                                    item.photos_count
-                                                                }{' '}
-                                                                foto
+                                                        {item.capacity && (
+                                                            <span className="truncate text-xs text-muted-foreground">
+                                                                {item.capacity}
                                                             </span>
-                                                        </div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </TableCell>
@@ -670,49 +589,35 @@ export default function EquipmentIndex({
                                             <TableCell className="px-4 py-3.5">
                                                 {item.units_count === 0 ? (
                                                     <Link
-                                                        href={EquipmentUnitController.index(
-                                                            {
-                                                                query: {
-                                                                    equipment_id:
-                                                                        item.id,
-                                                                },
-                                                            },
+                                                        href={EquipmentController.show(
+                                                            item.slug,
                                                         )}
-                                                        prefetch
                                                         className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                                                     >
                                                         Belum ada unit
                                                     </Link>
                                                 ) : (
                                                     <Link
-                                                        href={EquipmentUnitController.index(
-                                                            {
-                                                                query: {
-                                                                    equipment_id:
-                                                                        item.id,
-                                                                },
-                                                            },
+                                                        href={EquipmentController.show(
+                                                            item.slug,
                                                         )}
-                                                        prefetch
-                                                        title="Lihat seluruh unit fisik untuk alat ini"
+                                                        title="Lihat unit fisik untuk alat ini"
                                                         className="group inline-flex flex-col gap-0.5"
                                                     >
                                                         <span className="text-sm font-medium tabular-nums group-hover:underline">
-                                                            {
-                                                                item.available_units_count
-                                                            }
-                                                            /
-                                                            {
-                                                                item.active_units_count
-                                                            }{' '}
+                                                            {item.available_units_count.toLocaleString(
+                                                                'id-ID',
+                                                            )}{' '}
                                                             tersedia
                                                         </span>
                                                         <span className="text-xs text-muted-foreground tabular-nums">
-                                                            {item.units_count}{' '}
+                                                            {item.units_count.toLocaleString(
+                                                                'id-ID',
+                                                            )}{' '}
                                                             total unit
                                                             {item.rented_units_count >
                                                                 0 &&
-                                                                ` · ${item.rented_units_count} disewa`}
+                                                                ` · ${item.rented_units_count.toLocaleString('id-ID')} disewa`}
                                                         </span>
                                                     </Link>
                                                 )}
@@ -741,38 +646,23 @@ export default function EquipmentIndex({
                                                             {item.name}
                                                         </span>
                                                     </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
+                                                    <DropdownMenuContent
+                                                        align="end"
+                                                        className="w-auto"
+                                                    >
                                                         <DropdownMenuGroup>
                                                             <DropdownMenuItem
                                                                 render={
                                                                     <Link
                                                                         href={EquipmentController.show(
-                                                                            item.id,
+                                                                            item.slug,
                                                                         )}
                                                                         prefetch
                                                                     />
                                                                 }
                                                             >
                                                                 <Eye />
-                                                                Lihat Detail
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem
-                                                                render={
-                                                                    <Link
-                                                                        href={EquipmentUnitController.index(
-                                                                            {
-                                                                                query: {
-                                                                                    equipment_id:
-                                                                                        item.id,
-                                                                                },
-                                                                            },
-                                                                        )}
-                                                                        prefetch
-                                                                    />
-                                                                }
-                                                            >
-                                                                <Boxes />
-                                                                Unit Fisik
+                                                                Lihat
                                                             </DropdownMenuItem>
                                                             <DropdownMenuItem
                                                                 onClick={() =>
@@ -789,6 +679,10 @@ export default function EquipmentIndex({
                                                         <DropdownMenuGroup>
                                                             <DropdownMenuItem
                                                                 variant="destructive"
+                                                                disabled={
+                                                                    item.rented_units_count >
+                                                                    0
+                                                                }
                                                                 onClick={() =>
                                                                     setDeleteTarget(
                                                                         item,
@@ -823,6 +717,7 @@ export default function EquipmentIndex({
                 onOpenChange={setFormSheetOpen}
                 equipment={editingEquipment}
                 categories={categories}
+                reloadOnly={['equipment', 'filters']}
             />
 
             <AlertDialog
@@ -839,11 +734,11 @@ export default function EquipmentIndex({
                         <AlertDialogDescription>
                             Alat{' '}
                             <span className="font-medium text-foreground">
-                                {deleteTarget?.name}
+                                {displayDeleteTarget?.name}
                             </span>{' '}
-                            akan diarsipkan (soft delete) dari daftar inventaris
-                            dan tidak lagi tampil di katalog, sementara riwayat
-                            booking lama tetap terjaga.
+                            akan diarsipkan dari daftar inventaris dan tidak
+                            lagi tampil di katalog, sementara riwayat booking
+                            lama tetap terjaga.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

@@ -7,6 +7,7 @@ import {
     Clock,
     EllipsisVertical,
     Eye,
+    History,
     Pencil,
     Plus,
     RotateCcw,
@@ -18,14 +19,14 @@ import {
 import { useState } from 'react';
 import EquipmentController from '@/actions/App/Http/Controllers/EquipmentController';
 import EquipmentUnitController from '@/actions/App/Http/Controllers/EquipmentUnitController';
+import InventoryLogController from '@/actions/App/Http/Controllers/InventoryLogController';
 import {
     DataTablePagination,
     type PaginatedData,
 } from '@/components/data-table-pagination';
 import {
     UnitConditionBadge,
-    UnitRotationBadge,
-    UnitStatusBadge,
+    UnitStatusIndicator,
 } from '@/components/equipment/equipment-status-badges';
 import { EquipmentUnitFormSheet } from '@/components/equipment/equipment-unit-form-sheet';
 import type {
@@ -90,7 +91,6 @@ type Filters = {
     equipment_id: string;
     status: string;
     condition: string;
-    active: string;
 };
 
 type GlobalUnitStats = {
@@ -111,12 +111,6 @@ type Props = {
     conditionOptions: SelectOption[];
     canManagePurchasePrice: boolean;
 };
-
-const rotationFilterItems = [
-    { label: 'Semua Rotasi', value: 'all' },
-    { label: 'Dalam Rotasi', value: 'active' },
-    { label: 'Nonaktif', value: 'inactive' },
-];
 
 function calculatePercentage(part: number, total: number): number {
     if (total === 0) {
@@ -143,7 +137,6 @@ export default function EquipmentUnitsIndex({
     const [conditionFilter, setConditionFilter] = useState(
         filters.condition || 'all',
     );
-    const [activeFilter, setActiveFilter] = useState(filters.active || 'all');
 
     const [unitSheetOpen, setUnitSheetOpen] = useState(false);
     const [editingUnit, setEditingUnit] =
@@ -161,7 +154,6 @@ export default function EquipmentUnitsIndex({
         equipmentId: string;
         status: string;
         condition: string;
-        active: string;
         perPage?: number;
     }) => {
         const query: Record<string, string | number> = {};
@@ -181,10 +173,6 @@ export default function EquipmentUnitsIndex({
 
         if (next.condition !== 'all') {
             query.condition = next.condition;
-        }
-
-        if (next.active !== 'all') {
-            query.active = next.active;
         }
 
         if (perPage !== 10) {
@@ -212,7 +200,6 @@ export default function EquipmentUnitsIndex({
             equipmentId: equipmentFilter,
             status: statusFilter,
             condition: conditionFilter,
-            active: activeFilter,
         });
     }, 300);
 
@@ -231,7 +218,6 @@ export default function EquipmentUnitsIndex({
                 equipmentId: equipmentFilter,
                 status: statusFilter,
                 condition: conditionFilter,
-                active: activeFilter,
             });
         }
     };
@@ -245,7 +231,6 @@ export default function EquipmentUnitsIndex({
             equipmentId: nextEquipment,
             status: statusFilter,
             condition: conditionFilter,
-            active: activeFilter,
         });
     };
 
@@ -258,7 +243,6 @@ export default function EquipmentUnitsIndex({
             equipmentId: equipmentFilter,
             status: nextStatus,
             condition: conditionFilter,
-            active: activeFilter,
         });
     };
 
@@ -271,20 +255,6 @@ export default function EquipmentUnitsIndex({
             equipmentId: equipmentFilter,
             status: statusFilter,
             condition: nextCondition,
-            active: activeFilter,
-        });
-    };
-
-    const handleActiveChange = (value: string | null) => {
-        debouncedSearch.cancel();
-        const nextActive = value ?? 'all';
-        setActiveFilter(nextActive);
-        applyFilters({
-            search,
-            equipmentId: equipmentFilter,
-            status: statusFilter,
-            condition: conditionFilter,
-            active: nextActive,
         });
     };
 
@@ -294,14 +264,12 @@ export default function EquipmentUnitsIndex({
         setEquipmentFilter('all');
         setStatusFilter('all');
         setConditionFilter('all');
-        setActiveFilter('all');
 
         applyFilters({
             search: '',
             equipmentId: 'all',
             status: 'all',
             condition: 'all',
-            active: 'all',
         });
     };
 
@@ -327,7 +295,6 @@ export default function EquipmentUnitsIndex({
             equipmentId: equipmentFilter,
             status: statusFilter,
             condition: conditionFilter,
-            active: activeFilter,
             perPage: nextPerPage,
         });
     };
@@ -383,8 +350,7 @@ export default function EquipmentUnitsIndex({
         search.trim() !== '' ||
         equipmentFilter !== 'all' ||
         statusFilter !== 'all' ||
-        conditionFilter !== 'all' ||
-        activeFilter !== 'all';
+        conditionFilter !== 'all';
 
     const inactiveUnits = stats.total - stats.active;
     const availabilityPercent = calculatePercentage(
@@ -404,7 +370,7 @@ export default function EquipmentUnitsIndex({
                         </h1>
                         <p className="text-sm text-muted-foreground">
                             Pantau dan kelola seluruh unit fisik lintas alat,
-                            status perawatan, kondisi, dan rotasi sewa.
+                            status operasional, perawatan, dan kondisi.
                         </p>
                     </div>
 
@@ -426,11 +392,11 @@ export default function EquipmentUnitsIndex({
                             stats.total === 0
                                 ? 'Belum ada unit fisik'
                                 : inactiveUnits === 0
-                                  ? 'Semua unit dalam rotasi sewa'
-                                  : `${inactiveUnits} unit dinonaktifkan`
+                                  ? 'Semua unit berstatus aktif'
+                                  : `${inactiveUnits} unit nonaktif`
                         }
                         highlightIcon={Boxes}
-                        description="Stok fisik yang berada dalam rotasi sewa"
+                        description="Stok fisik di luar status nonaktif"
                     />
 
                     <StatCard
@@ -592,31 +558,6 @@ export default function EquipmentUnitsIndex({
                         </SelectContent>
                     </Select>
 
-                    <Select
-                        items={rotationFilterItems}
-                        value={activeFilter}
-                        onValueChange={handleActiveChange}
-                    >
-                        <SelectTrigger
-                            className="w-full sm:w-40"
-                            aria-label="Filter rotasi unit"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent alignItemWithTrigger={false}>
-                            <SelectGroup>
-                                {rotationFilterItems.map((item) => (
-                                    <SelectItem
-                                        key={item.value}
-                                        value={item.value}
-                                    >
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
-
                     {hasActiveFilters && (
                         <Button
                             variant="ghost"
@@ -680,9 +621,6 @@ export default function EquipmentUnitsIndex({
                                     <TableHead className="px-4 py-3">
                                         Kondisi
                                     </TableHead>
-                                    <TableHead className="px-4 py-3">
-                                        Rotasi
-                                    </TableHead>
                                     {canManagePurchasePrice && (
                                         <TableHead className="px-4 py-3">
                                             Harga Beli
@@ -712,7 +650,7 @@ export default function EquipmentUnitsIndex({
                                             <div className="flex flex-col gap-0.5">
                                                 <Link
                                                     href={EquipmentController.show(
-                                                        unit.equipment_id,
+                                                        unit.equipment_slug,
                                                     )}
                                                     prefetch
                                                     className="font-medium underline-offset-4 hover:underline"
@@ -728,7 +666,7 @@ export default function EquipmentUnitsIndex({
                                         </TableCell>
 
                                         <TableCell className="px-4 py-3.5 whitespace-nowrap">
-                                            <UnitStatusBadge
+                                            <UnitStatusIndicator
                                                 status={unit.status}
                                                 label={unit.status_label}
                                             />
@@ -740,12 +678,6 @@ export default function EquipmentUnitsIndex({
                                                 label={
                                                     unit.unit_condition_label
                                                 }
-                                            />
-                                        </TableCell>
-
-                                        <TableCell className="px-4 py-3.5 whitespace-nowrap">
-                                            <UnitRotationBadge
-                                                isActive={unit.is_active}
                                             />
                                         </TableCell>
 
@@ -780,67 +712,70 @@ export default function EquipmentUnitsIndex({
                                                         {unit.unit_code}
                                                     </span>
                                                 </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
-                                                    {unit.is_active &&
-                                                        unit.status !==
-                                                            'rented' && (
-                                                            <>
-                                                                <DropdownMenuGroup>
-                                                                    {unit.status ===
-                                                                    'available' ? (
-                                                                        <DropdownMenuItem
-                                                                            onClick={() =>
-                                                                                setMovementTarget(
-                                                                                    {
-                                                                                        unit,
-                                                                                        actionType:
-                                                                                            'maintenance_out',
-                                                                                    },
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            <Wrench />
-                                                                            Kirim
-                                                                            Servis
-                                                                        </DropdownMenuItem>
-                                                                    ) : (
-                                                                        <DropdownMenuItem
-                                                                            onClick={() =>
-                                                                                setMovementTarget(
-                                                                                    {
-                                                                                        unit,
-                                                                                        actionType:
-                                                                                            'maintenance_in',
-                                                                                    },
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            <CheckCircle2 />
-                                                                            Selesai
-                                                                            Servis
-                                                                        </DropdownMenuItem>
-                                                                    )}
+                                                <DropdownMenuContent
+                                                    align="end"
+                                                    className="w-auto"
+                                                >
+                                                    {(unit.status ===
+                                                        'available' ||
+                                                        unit.status ===
+                                                            'maintenance') && (
+                                                        <>
+                                                            <DropdownMenuGroup>
+                                                                {unit.status ===
+                                                                'available' ? (
                                                                     <DropdownMenuItem
                                                                         onClick={() =>
                                                                             setMovementTarget(
                                                                                 {
                                                                                     unit,
                                                                                     actionType:
-                                                                                        'deactivated',
+                                                                                        'maintenance_out',
                                                                                 },
                                                                             )
                                                                         }
                                                                     >
-                                                                        <CircleOff />
-                                                                        Keluarkan
-                                                                        dari
-                                                                        Rotasi
+                                                                        <Wrench />
+                                                                        Kirim
+                                                                        Servis
                                                                     </DropdownMenuItem>
-                                                                </DropdownMenuGroup>
-                                                                <DropdownMenuSeparator />
-                                                            </>
-                                                        )}
-                                                    {!unit.is_active && (
+                                                                ) : (
+                                                                    <DropdownMenuItem
+                                                                        onClick={() =>
+                                                                            setMovementTarget(
+                                                                                {
+                                                                                    unit,
+                                                                                    actionType:
+                                                                                        'maintenance_in',
+                                                                                },
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <CheckCircle2 />
+                                                                        Selesai
+                                                                        Servis
+                                                                    </DropdownMenuItem>
+                                                                )}
+                                                                <DropdownMenuItem
+                                                                    onClick={() =>
+                                                                        setMovementTarget(
+                                                                            {
+                                                                                unit,
+                                                                                actionType:
+                                                                                    'deactivated',
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <CircleOff />
+                                                                    Nonaktifkan
+                                                                </DropdownMenuItem>
+                                                            </DropdownMenuGroup>
+                                                            <DropdownMenuSeparator />
+                                                        </>
+                                                    )}
+                                                    {unit.status ===
+                                                        'inactive' && (
                                                         <>
                                                             <DropdownMenuGroup>
                                                                 <DropdownMenuItem
@@ -867,7 +802,7 @@ export default function EquipmentUnitsIndex({
                                                             render={
                                                                 <Link
                                                                     href={EquipmentController.show(
-                                                                        unit.equipment_id,
+                                                                        unit.equipment_slug,
                                                                     )}
                                                                     prefetch
                                                                 />
@@ -875,6 +810,25 @@ export default function EquipmentUnitsIndex({
                                                         >
                                                             <Eye />
                                                             Lihat Alat
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            render={
+                                                                <Link
+                                                                    href={InventoryLogController.index(
+                                                                        {
+                                                                            query: {
+                                                                                equipment_id:
+                                                                                    unit.equipment_id,
+                                                                                search: unit.unit_code,
+                                                                            },
+                                                                        },
+                                                                    )}
+                                                                    prefetch
+                                                                />
+                                                            }
+                                                        >
+                                                            <History />
+                                                            Lihat Riwayat
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem
                                                             onClick={() =>
@@ -893,7 +847,9 @@ export default function EquipmentUnitsIndex({
                                                             variant="destructive"
                                                             disabled={
                                                                 unit.status ===
-                                                                'rented'
+                                                                    'rented' ||
+                                                                unit.status ===
+                                                                    'maintenance'
                                                             }
                                                             onClick={() =>
                                                                 setDeleteTarget(
@@ -963,8 +919,9 @@ export default function EquipmentUnitsIndex({
                             <span className="font-mono font-medium text-foreground">
                                 {deleteTarget?.unit_code}
                             </span>{' '}
-                            akan diarsipkan (soft delete) dan dikeluarkan dari
-                            perhitungan stok inventaris.
+                            akan diarsipkan dan dikeluarkan dari daftar aktif.
+                            Riwayat mutasinya tetap tersimpan untuk kebutuhan
+                            audit.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
