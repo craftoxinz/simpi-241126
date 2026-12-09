@@ -1,0 +1,411 @@
+import { usePage } from '@inertiajs/react';
+import { useEffect, useSyncExternalStore } from 'react';
+import type { RentalBagItem, RentalBagState } from './types';
+
+const LEGACY_STORAGE_KEY = 'buver_rental_bag_v1';
+const STORAGE_KEY_PREFIX = 'buver_rental_bag_v2_u';
+
+const EMPTY_STATE: RentalBagState = {
+    items: [],
+    startDate: '',
+    endDate: '',
+};
+
+interface InternalStoreState {
+    ownerId: number | null;
+    bag: RentalBagState;
+    isOpen: boolean;
+}
+
+const listeners = new Set<() => void>();
+
+let storeState: InternalStoreState = {
+    ownerId: null,
+    bag: EMPTY_STATE,
+    isOpen: false,
+};
+
+function storageKeyFor(ownerId: number): string {
+    return `${STORAGE_KEY_PREFIX}${ownerId}`;
+}
+
+function clearLegacyStorage(): void {
+    if (typeof window === 'undefined') {
+        return;
+    }
+
+    try {
+        window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+        // Ignore storage access errors cleanly.
+    }
+}
+
+function loadFromStorage(ownerId: number | null): RentalBagState {
+    if (typeof window === 'undefined' || ownerId === null) {
+        return EMPTY_STATE;
+    }
+
+    try {
+        const raw = window.localStorage.getItem(storageKeyFor(ownerId));
+
+        if (!raw) {
+            return EMPTY_STATE;
+        }
+
+        const parsed = JSON.parse(raw) as Partial<RentalBagState>;
+        const items = Array.isArray(parsed.items)
+            ? parsed.items.filter(
+                  (item): item is RentalBagItem =>
+                      typeof item === 'object' &&
+                      item !== null &&
+                      typeof item.equipmentId === 'number' &&
+                      typeof item.slug === 'string' &&
+                      typeof item.name === 'string' &&
+                      typeof item.pricePerDay === 'number' &&
+                      typeof item.quantity === 'number' &&
+                      item.quantity > 0,
+              )
+            : [];
+
+        return {
+            items,
+            startDate:
+                typeof parsed.startDate === 'string' ? parsed.startDate : '',
+            endDate: typeof parsed.endDate === 'string' ? parsed.endDate : '',
+        };
+    } catch {
+        return EMPTY_STATE;
+    }
+}
+
+function persistToStorage(ownerId: number | null, bag: RentalBagState): void {
+    if (typeof window === 'undefined' || ownerId === null) {
+        return;
+    }
+
+    try {
+        window.localStorage.setItem(
+            storageKeyFor(ownerId),
+            JSON.stringify(bag),
+        );
+    } catch {
+        // Ignore storage quota / private-mode write failures cleanly.
+    }
+}
+
+function emit(): void {
+    for (const listener of listeners) {
+        listener();
+    }
+}
+
+function syncRentalBagOwner(ownerId: number | null): void {
+    clearLegacyStorage();
+
+    if (storeState.ownerId === ownerId) {
+        return;
+    }
+
+    storeState = {
+        ...storeState,
+        ownerId,
+        bag: loadFromStorage(ownerId),
+    };
+    emit();
+}
+
+function updateBag(updater: (current: RentalBagState) => RentalBagState): void {
+    if (storeState.ownerId === null) {
+        return;
+    }
+
+    const nextBag = updater(storeState.bag);
+    storeState = {
+        ...storeState,
+        bag: nextBag,
+    };
+    persistToStorage(storeState.ownerId, nextBag);
+    emit();
+}
+
+function subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+
+    if (typeof window === 'undefined') {
+        return () => {
+            listeners.delete(listener);
+        };
+    }
+
+    const handleStorage = (event: StorageEvent): void => {
+        if (
+            storeState.ownerId === null ||
+            event.key !== storageKeyFor(storeState.ownerId)
+        ) {
+            return;
+        }
+
+        storeState = {
+            ...storeState,
+            bag: loadFromStorage(storeState.ownerId),
+        };
+        emit();
+    };
+
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+        listeners.delete(listener);
+        window.removeEventListener('storage', handleStorage);
+    };
+}
+
+function getSnapshot(): InternalStoreState {
+    return storeState;
+}
+
+const SERVER_SNAPSHOT: InternalStoreState = {
+    ownerId: null,
+    bag: EMPTY_STATE,
+    isOpen: false,
+};
+
+function getServerSnapshot(): InternalStoreState {
+    return SERVER_SNAPSHOT;
+}
+
+/**
+ * Calculate rental duration in days using hotel/rental night-count semantics (end_date > start_date, minimum 1 day).
+ */
+export function calculateRentalDays(
+    startDate: string,
+    endDate: string,
+): number | null {
+    if (!startDate || !endDate) {
+        return null;
+    }
+
+    const startParts = startDate.split('-').map(Number);
+    const endParts = endDate.split('-').map(Number);
+
+    if (
+        startParts.length !== 3 ||
+        endParts.length !== 3 ||
+        startParts.some(Number.isNaN) ||
+        endParts.some(Number.isNaN)
+    ) {
+        return null;
+    }
+
+    const startUtc = Date.UTC(startParts[0], startParts[1] - 1, startParts[2]);
+    const endUtc = Date.UTC(endParts[0], endParts[1] - 1, endParts[2]);
+    const diffDays = Math.round((endUtc - startUtc) / (1000 * 60 * 60 * 24));
+
+    return diffDays > 0 ? diffDays : null;
+}
+
+/**
+ * Compute the next calendar day in YYYY-MM-DD format for date input min boundaries.
+ */
+export function nextCalendarDate(isoDate: string): string {
+    const parts = isoDate.split('-').map(Number);
+
+    if (parts.length !== 3 || parts.some(Number.isNaN)) {
+        return '';
+    }
+
+    const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 1));
+
+    return date.toISOString().slice(0, 10);
+}
+
+export function setRentalBagOpen(isOpen: boolean): void {
+    if (storeState.isOpen === isOpen) {
+        return;
+    }
+
+    storeState = {
+        ...storeState,
+        isOpen,
+    };
+    emit();
+}
+
+export function setRentalBagDates(startDate: string, endDate: string): void {
+    updateBag((current) => {
+        if (current.startDate === startDate && current.endDate === endDate) {
+            return current;
+        }
+
+        return {
+            ...current,
+            startDate,
+            endDate,
+        };
+    });
+}
+
+export function addRentalBagItem(
+    item: Omit<RentalBagItem, 'quantity'>,
+    quantity: number,
+): { added: boolean; clamped: boolean; nextQuantity: number } {
+    if (storeState.ownerId === null) {
+        return { added: false, clamped: false, nextQuantity: 0 };
+    }
+
+    const safeMax = Math.max(0, item.maxAvailable);
+
+    if (safeMax === 0 || quantity <= 0) {
+        return { added: false, clamped: false, nextQuantity: 0 };
+    }
+
+    let clamped = false;
+    let nextQuantity = Math.min(quantity, safeMax);
+
+    updateBag((current) => {
+        const existingIndex = current.items.findIndex(
+            (entry) => entry.equipmentId === item.equipmentId,
+        );
+
+        if (existingIndex === -1) {
+            clamped = quantity > safeMax;
+            nextQuantity = Math.min(quantity, safeMax);
+
+            return {
+                ...current,
+                items: [
+                    ...current.items,
+                    {
+                        ...item,
+                        maxAvailable: safeMax,
+                        quantity: nextQuantity,
+                    },
+                ],
+            };
+        }
+
+        const existing = current.items[existingIndex];
+        const combined = existing.quantity + quantity;
+        clamped = combined > safeMax;
+        nextQuantity = Math.min(combined, safeMax);
+
+        const nextItems = [...current.items];
+        nextItems[existingIndex] = {
+            ...existing,
+            ...item,
+            maxAvailable: safeMax,
+            quantity: nextQuantity,
+        };
+
+        return {
+            ...current,
+            items: nextItems,
+        };
+    });
+
+    return { added: true, clamped, nextQuantity };
+}
+
+export function updateRentalBagItemQuantity(
+    equipmentId: number,
+    quantity: number,
+): void {
+    updateBag((current) => {
+        if (quantity <= 0) {
+            return {
+                ...current,
+                items: current.items.filter(
+                    (entry) => entry.equipmentId !== equipmentId,
+                ),
+            };
+        }
+
+        return {
+            ...current,
+            items: current.items.map((entry) => {
+                if (entry.equipmentId !== equipmentId) {
+                    return entry;
+                }
+
+                const maxAllowed = Math.max(1, entry.maxAvailable);
+
+                return {
+                    ...entry,
+                    quantity: Math.min(quantity, maxAllowed),
+                };
+            }),
+        };
+    });
+}
+
+export function removeRentalBagItem(equipmentId: number): void {
+    updateBag((current) => ({
+        ...current,
+        items: current.items.filter(
+            (entry) => entry.equipmentId !== equipmentId,
+        ),
+    }));
+}
+
+export function clearRentalBag(): void {
+    updateBag((current) => ({
+        ...current,
+        items: [],
+    }));
+}
+
+export function useRentalBag() {
+    const { auth } = usePage().props;
+    const customerId = auth.user?.role === 'customer' ? auth.user.id : null;
+
+    useEffect(() => {
+        syncRentalBagOwner(customerId);
+    }, [customerId]);
+
+    const state = useSyncExternalStore(
+        subscribe,
+        getSnapshot,
+        getServerSnapshot,
+    );
+
+    const activeBag =
+        customerId !== null && state.ownerId === customerId
+            ? state.bag
+            : EMPTY_STATE;
+
+    const totalUnits = activeBag.items.reduce(
+        (sum, item) => sum + item.quantity,
+        0,
+    );
+    const dailyRateTotal = activeBag.items.reduce(
+        (sum, item) => sum + item.pricePerDay * item.quantity,
+        0,
+    );
+    const durationDays = calculateRentalDays(
+        activeBag.startDate,
+        activeBag.endDate,
+    );
+    const estimatedSubtotal =
+        durationDays !== null ? dailyRateTotal * durationDays : null;
+    const estimatedDownPayment =
+        estimatedSubtotal !== null ? Math.round(estimatedSubtotal * 0.5) : null;
+
+    return {
+        items: activeBag.items,
+        startDate: activeBag.startDate,
+        endDate: activeBag.endDate,
+        isOpen: state.isOpen,
+        totalUnits,
+        dailyRateTotal,
+        durationDays,
+        estimatedSubtotal,
+        estimatedDownPayment,
+        setOpen: setRentalBagOpen,
+        setDates: setRentalBagDates,
+        addItem: addRentalBagItem,
+        updateQuantity: updateRentalBagItemQuantity,
+        removeItem: removeRentalBagItem,
+        clearBag: clearRentalBag,
+    };
+}

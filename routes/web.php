@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\EquipmentPhotoController;
@@ -8,11 +9,14 @@ use App\Http\Controllers\EquipmentUnitController;
 use App\Http\Controllers\EquipmentUnitMovementController;
 use App\Http\Controllers\EquipmentUnitQrController;
 use App\Http\Controllers\InventoryLogController;
+use App\Http\Controllers\LandingController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\WarehouseDashboardController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'landing')->name('home');
+Route::get('/', LandingController::class)->name('home');
+Route::get('katalog', [CatalogController::class, 'index'])->name('catalog.index');
+Route::get('katalog/{equipment:slug}', [CatalogController::class, 'show'])->name('catalog.show');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('admin')

@@ -28,7 +28,7 @@ class EquipmentPhotoController extends Controller
         /** @var list<UploadedFile> $files */
         $files = $request->file('photos', []);
 
-        /** @var list<array{path: string, original_name: string, file_size: int|null}> $storedFiles */
+        /** @var list<array{path: string, original_name: string, file_size: int|null, placeholder_data_url: string|null}> $storedFiles */
         $storedFiles = [];
 
         try {
@@ -62,6 +62,7 @@ class EquipmentPhotoController extends Controller
                         'path' => $storedFile['path'],
                         'original_name' => $storedFile['original_name'],
                         'file_size' => $storedFile['file_size'],
+                        'placeholder_data_url' => $storedFile['placeholder_data_url'],
                         'sort_order' => $nextSortOrder + $index,
                         'is_primary' => ! $hasPrimary && $index === 0,
                         'created_at' => $now,

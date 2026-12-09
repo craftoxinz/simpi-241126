@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string $path
  * @property string|null $original_name
  * @property int|null $file_size
+ * @property string|null $placeholder_data_url
  * @property int $sort_order
  * @property bool $is_primary
  * @property Carbon|null $created_at
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Storage;
     'path',
     'original_name',
     'file_size',
+    'placeholder_data_url',
     'sort_order',
     'is_primary',
 ])]

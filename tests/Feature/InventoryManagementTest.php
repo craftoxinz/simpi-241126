@@ -1171,6 +1171,22 @@ test('uploaded equipment photos are proportionally downscaled to max 1600px webp
         ->and($compactInfo[0])->toBe(600)
         ->and($compactInfo[1])->toBe(400)
         ->and($compactInfo[2])->toBe(IMAGETYPE_WEBP);
+
+    foreach ($photos as $photo) {
+        expect($photo->placeholder_data_url)
+            ->toBeString()
+            ->toStartWith('data:image/webp;base64,');
+
+        $placeholderBinary = base64_decode(
+            substr((string) $photo->placeholder_data_url, strlen('data:image/webp;base64,')),
+            true,
+        );
+        $placeholderInfo = is_string($placeholderBinary) ? getimagesizefromstring($placeholderBinary) : false;
+
+        expect($placeholderInfo)->toBeArray()
+            ->and(max($placeholderInfo[0], $placeholderInfo[1]))->toBeLessThanOrEqual(32)
+            ->and($placeholderInfo[2])->toBe(IMAGETYPE_WEBP);
+    }
 });
 
 test('equipment show and global units index provide unit code suggestions including soft-deleted units and avoiding global collisions', function () {

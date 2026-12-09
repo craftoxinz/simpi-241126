@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 type ProgressiveImageProps = ComponentProps<'img'> & {
-    placeholder: string;
+    placeholder?: string | null;
     containerClassName?: string;
 };
 
@@ -40,11 +40,15 @@ export default function ProgressiveImage({
                 'relative size-full overflow-hidden bg-muted',
                 containerClassName,
             )}
-            style={{
-                backgroundImage: `url("${placeholder}")`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-            }}
+            style={
+                placeholder
+                    ? {
+                          backgroundImage: `url("${placeholder}")`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                      }
+                    : undefined
+            }
         >
             <img
                 ref={imageRef}

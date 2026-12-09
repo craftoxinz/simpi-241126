@@ -13,30 +13,35 @@ class EquipmentPhotoStorageService
 
     public const int WEBP_QUALITY = 82;
 
+    public const int PLACEHOLDER_MAX_DIMENSION = 32;
+
+    public const int PLACEHOLDER_WEBP_QUALITY = 40;
+
     protected const int MAX_SOURCE_PIXELS = 36_000_000;
 
     /**
      * Optimize and persist an uploaded equipment photo on the public disk.
      *
-     * @return array{path: string, original_name: string, file_size: int|null}
+     * @return array{path: string, original_name: string, file_size: int|null, placeholder_data_url: string|null}
      */
     public function store(UploadedFile $file, int $equipmentId): array
     {
         $directory = "equipment-photos/{$equipmentId}";
         $originalName = mb_substr($file->getClientOriginalName(), 0, 255);
-        $optimized = $this->encodeOptimizedWebp($file);
+        $processed = $this->processUploadedImage($file);
 
-        if ($optimized !== null) {
+        if ($processed['binary'] !== null) {
             $path = sprintf('%s/%s.webp', $directory, Str::ulid()->toBase32());
 
-            if (! Storage::disk('public')->put($path, $optimized)) {
+            if (! Storage::disk('public')->put($path, $processed['binary'])) {
                 throw new \RuntimeException('Failed to store optimized equipment photo.');
             }
 
             return [
                 'path' => $path,
                 'original_name' => $originalName,
-                'file_size' => strlen($optimized),
+                'file_size' => strlen($processed['binary']),
+                'placeholder_data_url' => $processed['placeholder_data_url'],
             ];
         }
 
@@ -52,21 +57,101 @@ class EquipmentPhotoStorageService
             'path' => $path,
             'original_name' => $originalName,
             'file_size' => is_int($size) && $size > 0 ? $size : null,
+            'placeholder_data_url' => $processed['placeholder_data_url'],
         ];
     }
 
     /**
-     * Resize oversized images proportionally and encode them as compressed WebP.
+     * Generate a tiny WebP base64 placeholder data URL for an already-stored public disk image.
      */
-    protected function encodeOptimizedWebp(UploadedFile $file): ?string
+    public function generatePlaceholderForStoredPath(string $path): ?string
     {
-        if (! extension_loaded('gd') || ! function_exists('imagewebp')) {
+        if (! Storage::disk('public')->exists($path)) {
             return null;
         }
 
+        $absolutePath = Storage::disk('public')->path($path);
+        $decoded = $this->decodeNormalizedImage($absolutePath);
+
+        if ($decoded === null) {
+            return null;
+        }
+
+        return $this->encodePlaceholderDataUrl($decoded['image']);
+    }
+
+    /**
+     * Resize oversized images proportionally, encode compressed WebP, and create an LQIP data URL.
+     *
+     * @return array{binary: string|null, placeholder_data_url: string|null}
+     */
+    protected function processUploadedImage(UploadedFile $file): array
+    {
         $realPath = $file->getRealPath();
 
         if (! is_string($realPath) || $realPath === '') {
+            return ['binary' => null, 'placeholder_data_url' => null];
+        }
+
+        $decoded = $this->decodeNormalizedImage($realPath);
+
+        if ($decoded === null) {
+            return ['binary' => null, 'placeholder_data_url' => null];
+        }
+
+        $image = $decoded['image'];
+        $imageType = $decoded['type'];
+        $placeholderDataUrl = $this->encodePlaceholderDataUrl($image);
+
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $wasResized = false;
+
+        if (max($width, $height) > self::MAX_DIMENSION) {
+            $resized = $this->resizeImage($image, self::MAX_DIMENSION);
+
+            if (! $resized instanceof GdImage) {
+                return ['binary' => null, 'placeholder_data_url' => $placeholderDataUrl];
+            }
+
+            $image = $resized;
+            $wasResized = true;
+        }
+
+        ob_start();
+        $encoded = imagewebp($image, null, self::WEBP_QUALITY);
+        $binary = ob_get_clean();
+
+        if (! $encoded || ! is_string($binary) || $binary === '') {
+            return ['binary' => null, 'placeholder_data_url' => $placeholderDataUrl];
+        }
+
+        $originalSize = $file->getSize();
+
+        if (
+            $imageType === IMAGETYPE_WEBP
+            && ! $wasResized
+            && is_int($originalSize)
+            && $originalSize > 0
+            && strlen($binary) >= $originalSize
+        ) {
+            return ['binary' => null, 'placeholder_data_url' => $placeholderDataUrl];
+        }
+
+        return [
+            'binary' => $binary,
+            'placeholder_data_url' => $placeholderDataUrl,
+        ];
+    }
+
+    /**
+     * Decode an image file on disk into an EXIF-oriented, true-color GD resource.
+     *
+     * @return array{image: GdImage, type: int}|null
+     */
+    protected function decodeNormalizedImage(string $realPath): ?array
+    {
+        if (! extension_loaded('gd') || ! function_exists('imagewebp')) {
             return null;
         }
 
@@ -101,59 +186,67 @@ class EquipmentPhotoStorageService
         imagealphablending($image, true);
         imagesavealpha($image, true);
 
+        return [
+            'image' => $image,
+            'type' => $imageType,
+        ];
+    }
+
+    /**
+     * Resize a GD image proportionally so its longest side fits within $maxDimension.
+     */
+    protected function resizeImage(GdImage $image, int $maxDimension): ?GdImage
+    {
         $width = imagesx($image);
         $height = imagesy($image);
-        $wasResized = false;
+        $longestSide = max($width, $height);
 
-        if (max($width, $height) > self::MAX_DIMENSION) {
-            $scale = self::MAX_DIMENSION / max($width, $height);
-            $targetWidth = max(1, (int) round($width * $scale));
-            $targetHeight = max(1, (int) round($height * $scale));
+        $scale = min(1.0, $maxDimension / $longestSide);
+        $targetWidth = max(1, (int) round($width * $scale));
+        $targetHeight = max(1, (int) round($height * $scale));
 
-            $resized = imagecreatetruecolor($targetWidth, $targetHeight);
+        $resized = imagecreatetruecolor($targetWidth, $targetHeight);
 
-            if (! $resized instanceof GdImage) {
-                return null;
-            }
+        if (! $resized instanceof GdImage) {
+            return null;
+        }
 
-            imagealphablending($resized, false);
-            imagesavealpha($resized, true);
+        imagealphablending($resized, false);
+        imagesavealpha($resized, true);
 
-            $transparent = imagecolorallocatealpha($resized, 0, 0, 0, 127);
+        $transparent = imagecolorallocatealpha($resized, 0, 0, 0, 127);
 
-            if ($transparent !== false) {
-                imagefilledrectangle($resized, 0, 0, $targetWidth, $targetHeight, $transparent);
-            }
+        if ($transparent !== false) {
+            imagefilledrectangle($resized, 0, 0, $targetWidth, $targetHeight, $transparent);
+        }
 
-            if (! imagecopyresampled($resized, $image, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height)) {
-                return null;
-            }
+        if (! imagecopyresampled($resized, $image, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height)) {
+            return null;
+        }
 
-            $image = $resized;
-            $wasResized = true;
+        return $resized;
+    }
+
+    /**
+     * Encode a tiny WebP base64 data URL suitable for progressive blur-up placeholders.
+     */
+    protected function encodePlaceholderDataUrl(GdImage $image): ?string
+    {
+        $tiny = $this->resizeImage($image, self::PLACEHOLDER_MAX_DIMENSION);
+
+        if (! $tiny instanceof GdImage) {
+            return null;
         }
 
         ob_start();
-        $encoded = imagewebp($image, null, self::WEBP_QUALITY);
+        $encoded = imagewebp($tiny, null, self::PLACEHOLDER_WEBP_QUALITY);
         $binary = ob_get_clean();
 
         if (! $encoded || ! is_string($binary) || $binary === '') {
             return null;
         }
 
-        $originalSize = $file->getSize();
-
-        if (
-            $imageType === IMAGETYPE_WEBP
-            && ! $wasResized
-            && is_int($originalSize)
-            && $originalSize > 0
-            && strlen($binary) >= $originalSize
-        ) {
-            return null;
-        }
-
-        return $binary;
+        return 'data:image/webp;base64,'.base64_encode($binary);
     }
 
     /**

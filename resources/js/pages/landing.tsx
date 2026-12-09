@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
     ArrowRightIcon,
     ArrowUpRightIcon,
@@ -16,7 +16,11 @@ import {
     TentTreeIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import BrandLogo from '@/components/brand-logo';
+import { index as catalogIndex } from '@/actions/App/Http/Controllers/CatalogController';
+import { CatalogEquipmentCard } from '@/components/catalog/catalog-equipment-card';
+import type { CatalogEquipmentCardItem } from '@/components/catalog/types';
+import { ContactSection } from '@/components/landing/contact-section';
+import { LandingFooter } from '@/components/landing/landing-footer';
 import ProgressiveImage from '@/components/progressive-image';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -30,16 +34,8 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import {
-    NavigationMenu,
-    NavigationMenuItem,
-    NavigationMenuLink,
-    NavigationMenuList,
-    navigationMenuTriggerStyle,
-} from '@/components/ui/navigation-menu';
-import { getHomeHref } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
-import { home, login, register } from '@/routes';
+import ctaPineCampImage from '../../images/landing/cta-pine-camp.avif';
 import expeditionHikersImage from '../../images/landing/expedition-hikers.avif';
 import mapBriefingImage from '../../images/landing/map-briefing.avif';
 import mountainCampImage from '../../images/landing/mountain-camp.avif';
@@ -54,14 +50,9 @@ const heroImagePlaceholders = {
         'data:image/webp;base64,UklGRr4AAABXRUJQVlA4ILIAAADQBQCdASogABgAPt1eqU6opKOiMBgIARAbiWoAnSE7iRXrw7lbeFLBIeeRtfpPF5aSlJz4ExOwAP7yWr8bTgT6NuNcEOlairjtzjDh2NWLZ9kq17bbYMOWfqV6r3L3bdE32wSh7SvyhJK6yqjptYaPDjKiwwe0R65BdG0e+7OcwnYBcF84p2EdYachhqeNSN5KksxXCR1YD1G6JO02KcQEiZRHyXlSK6Ulim1bZmfPgAAA',
     expeditionHikers:
         'data:image/webp;base64,UklGRvYAAABXRUJQVlA4IOoAAADwBwCdASogADkAPt1qqE6opqOiLBqpmRAbiUAWdncwwN/jWtkQfRDgs4+Z4w+buRAhkbZl+mDjxPVNCMOm6dAvJPQsh/t4P2QA/vcH5DLhd7Q8NButFlqqAy83uCOVmduWISbe9Ww5aMVHkw4tEvptuy1/FT9PlQssUuO9lQ1sfI6llCE6eQamHFfA+abJraKvcHQdwZi653sI+QJibXyRRDeVBxVpwVp6UfJGMICCy1EjzToQSnI3lc539ssHnzgU7Stgi+n2dg9zrXbSm/XwJhOLMwepLo5EXFxD7AlZ08C2L5W6WwUWAAA=',
+    ctaCamp:
+        'data:image/webp;base64,UklGRgABAABXRUJQVlA4IPQAAACQBQCdASogABgAPu1mqk2ppaQiMAgBMB2JYgCsBAgBPxzYPCOLv7LyAXfSkd+yIevFVVeZgAD+6ypQOqAr0JAahxzE5lMludqrlaVZZAWbQwW/khJu3EqcjLKM7Fb6+7YwmknNZGsIwFlw2q3d8CqjE9cnC1ECRM8hAjy3cC7PlWlTGCavVUTp76I4L7snOZCx/l2pvgnM1XUok/MNZZsd6vFfews5dFuGlrSwkMytpIQllHAJ5BiNaLQ5qI/e4QL/eMGYHLW+MJml8wVSoTGuLNw9GmptSUJwIyURlZoHBQLfy+YUl/8IxMljGB6IQhb/ImAA',
 } as const;
-
-const navigationItems = [
-    { label: 'Katalog', href: '#katalog' },
-    { label: 'Tentang', href: '#tentang' },
-    { label: 'Cara Sewa', href: '#cara-sewa' },
-    { label: 'Kontak', href: '#kontak' },
-];
 
 interface StatItem {
     value: string;
@@ -182,626 +173,680 @@ const rentalSteps: RentalStep[] = [
         number: '01',
         title: 'Pilih Alat & Jadwal Sewa',
         description:
-            'Telusuri katalog perlengkapan camping satuan maupun paket grup, lalu tentukan tanggal pengambilan dan durasi sewa sesuai rencana ekspedisi Anda.',
+            'Telusuri katalog, cek ketersediaan alat sesuai tanggal sewa, lalu masuk dengan akun penyewa untuk membuat booking tanpa menunggu balasan chat.',
     },
     {
         number: '02',
-        title: 'Konfirmasi & Ambil atau Antar',
+        title: 'Bayar DP 50% & Bawa KTP Asli',
         description:
-            'Selesaikan pemesanan secara instan. Ambil langsung di cabang terdekat (Kurdi, Antapani, Katapang) atau gunakan layanan antar ke rumah hingga meeting point.',
+            'Transfer DP 50% dan unggah bukti bayar untuk dikonfirmasi kasir (maks. 7×24 jam). Pembatalan mandiri gratis dalam 6 jam pertama; lewat 6 jam melalui pengajuan ke kasir. Wajib serahkan KTP asli sebagai jaminan saat pengambilan alat.',
     },
     {
         number: '03',
-        title: 'Jelajahi Alam & Kembalikan Mudah',
+        title: 'Jelajahi Alam & Lunasi saat Kembali',
         description:
-            'Seluruh peralatan sudah bersih, wangi, dan siap pakai 100%. Selesai berkemah, cukup kembalikan perlengkapan sesuai jadwal tanpa repot mencucinya sendiri.',
+            'Seluruh peralatan sudah bersih, wangi, dan siap pakai 100%. Selesai berkemah, kembalikan alat sesuai jadwal, lunasi sisa 50% biaya sewa, dan KTP jaminan langsung dikembalikan.',
     },
 ];
 
-export default function Landing() {
-    const { auth } = usePage().props;
-    const dashboardHref = getHomeHref(auth.user?.role);
+interface LandingProps {
+    featuredEquipment?: CatalogEquipmentCardItem[];
+}
 
+export default function Landing({ featuredEquipment = [] }: LandingProps) {
     return (
         <>
             <Head title="Buver Adventure — Sewa Perlengkapan Outdoor" />
 
-            <div className="min-h-screen bg-background text-foreground selection:bg-foreground selection:text-background">
-                <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-6 lg:px-10">
-                    <header className="grid grid-cols-2 items-center py-6 md:grid-cols-3">
+            <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-6 lg:px-10">
+                <section className="mx-auto max-w-4xl pt-12 pb-14 text-center sm:pt-16 sm:pb-16 lg:pt-20 lg:pb-18">
+                    <h1 className="text-4xl leading-[1.08] font-bold tracking-[-0.03em] text-foreground sm:text-5xl lg:text-[64px]">
+                        Eksplorasi Alam Bebas,
+                        <br />
+                        <span className="font-serif font-normal italic">
+                            Nyaman
+                        </span>{' '}
+                        Tanpa Beban
+                        <br />
+                        Peralatan
+                    </h1>
+
+                    <p className="mx-auto mt-6 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base lg:text-[17px] lg:leading-[1.65]">
+                        Sewa perlengkapan outdoor ultralight dan higienis
+                        berstandar ekspedisi. Siap antar langsung ke basecamp
+                        atau meeting point Anda dengan garansi siap pakai 100%.
+                    </p>
+
+                    <div className="mt-8 flex justify-center sm:mt-9">
                         <Link
-                            href={home()}
-                            className="inline-flex w-fit items-center"
-                        >
-                            <BrandLogo />
-                        </Link>
-
-                        <NavigationMenu
-                            aria-label="Navigasi utama"
-                            className="hidden justify-self-center md:flex"
-                        >
-                            <NavigationMenuList className="gap-1">
-                                {navigationItems.map((item) => (
-                                    <NavigationMenuItem key={item.label}>
-                                        <NavigationMenuLink
-                                            href={item.href}
-                                            className={cn(
-                                                navigationMenuTriggerStyle(),
-                                                'text-muted-foreground hover:text-foreground focus:text-foreground',
-                                            )}
-                                        >
-                                            {item.label}
-                                        </NavigationMenuLink>
-                                    </NavigationMenuItem>
-                                ))}
-                            </NavigationMenuList>
-                        </NavigationMenu>
-
-                        <div className="flex items-center justify-end gap-2 sm:gap-3">
-                            {auth.user ? (
-                                <Link
-                                    href={dashboardHref}
-                                    className={cn(
-                                        buttonVariants({ variant: 'ghost' }),
-                                        'px-3 text-muted-foreground hover:text-foreground',
-                                    )}
-                                >
-                                    Dashboard
-                                </Link>
-                            ) : (
-                                <Link
-                                    href={login()}
-                                    className={cn(
-                                        buttonVariants({ variant: 'ghost' }),
-                                        'px-3 text-muted-foreground hover:text-foreground',
-                                    )}
-                                >
-                                    Masuk
-                                </Link>
+                            href={catalogIndex()}
+                            prefetch
+                            className={cn(
+                                buttonVariants({ size: 'lg' }),
+                                'h-12 gap-2.5 rounded-xl px-6 text-xs font-semibold has-data-[icon=inline-end]:pr-5 sm:text-sm',
                             )}
+                        >
+                            <span>Jelajahi Katalog Alat</span>
+                            <ArrowRightIcon data-icon="inline-end" />
+                        </Link>
+                    </div>
+                </section>
 
-                            <Link
-                                href={auth.user ? dashboardHref : register()}
-                                className={cn(
-                                    buttonVariants({ size: 'lg' }),
-                                    'rounded-xl px-4 text-xs font-semibold sm:px-5 sm:text-sm',
-                                )}
+                <section
+                    aria-label="Keunggulan layanan Buver Adventure"
+                    className="grid grid-cols-1 gap-5 pb-6 sm:pb-8 lg:grid-cols-12 lg:pb-10"
+                >
+                    <div className="flex flex-col gap-5 lg:col-span-3">
+                        <Card className="min-h-[195px] justify-between bg-neutral-950 text-white dark:bg-card dark:text-card-foreground">
+                            <CardHeader>
+                                <CardTitle className="text-5xl font-bold tracking-tight">
+                                    98%
+                                </CardTitle>
+                                <CardAction>
+                                    <span className="flex size-10 items-center justify-center rounded-full bg-white text-neutral-950">
+                                        <SmileIcon className="size-5" />
+                                    </span>
+                                </CardAction>
+                            </CardHeader>
+
+                            <CardContent>
+                                <p className="text-sm leading-snug text-neutral-300 dark:text-muted-foreground">
+                                    Tingkat kepuasan &amp; kesiapan alat
+                                    ekspedisi
+                                </p>
+                            </CardContent>
+                        </Card>
+
+                        <Card
+                            size="sm"
+                            className="relative min-h-[300px] flex-1 justify-end"
+                        >
+                            <div className="pointer-events-none absolute inset-0">
+                                <ProgressiveImage
+                                    src={tentCheckImage}
+                                    placeholder={
+                                        heroImagePlaceholders.tentCheck
+                                    }
+                                    alt="Petugas mengecek pasak dan tali tenda ekspedisi"
+                                    width={896}
+                                    height={1200}
+                                />
+                                <div className="absolute inset-0 bg-linear-to-t from-black/35 via-transparent to-transparent" />
+                            </div>
+
+                            <CardFooter className="relative z-10">
+                                <Badge
+                                    variant="secondary"
+                                    className="h-7 bg-[#eae8e3]/95 px-3.5 text-neutral-900 backdrop-blur-xs"
+                                >
+                                    Perlengkapan Dicek
+                                </Badge>
+                            </CardFooter>
+                        </Card>
+                    </div>
+
+                    <div className="flex flex-col gap-5 lg:col-span-6">
+                        <Card
+                            size="sm"
+                            className="relative min-h-[270px] justify-end sm:min-h-[295px]"
+                        >
+                            <div className="pointer-events-none absolute inset-0">
+                                <ProgressiveImage
+                                    src={mountainCampImage}
+                                    placeholder={
+                                        heroImagePlaceholders.mountainCamp
+                                    }
+                                    alt="Tenda ekspedisi di punggung gunung saat matahari terbenam"
+                                    width={1376}
+                                    height={768}
+                                    fetchPriority="high"
+                                />
+                                <div className="absolute inset-0 bg-linear-to-t from-black/30 via-transparent to-transparent" />
+                            </div>
+
+                            <CardFooter className="relative z-10 justify-end">
+                                <Badge
+                                    variant="secondary"
+                                    className="h-8 gap-1.5 bg-[#eae8e3]/95 px-3.5 text-neutral-900 backdrop-blur-xs has-data-[icon=inline-start]:pl-3"
+                                >
+                                    <TentTreeIcon data-icon="inline-start" />
+                                    <span>Paket Ultralight Siap Pakai</span>
+                                </Badge>
+                            </CardFooter>
+                        </Card>
+
+                        <div className="grid flex-1 grid-cols-1 gap-5 sm:grid-cols-2">
+                            <Card className="min-h-[220px] justify-between">
+                                <CardHeader>
+                                    <Badge
+                                        variant="secondary"
+                                        className="h-6 px-2.5 text-[11px] font-semibold"
+                                    >
+                                        Standar Ekspedisi
+                                    </Badge>
+                                </CardHeader>
+
+                                <CardContent className="gap-2">
+                                    <CardTitle className="text-lg font-bold tracking-tight">
+                                        <h2>Higienis &amp; Dikalibrasi</h2>
+                                    </CardTitle>
+                                    <CardDescription className="text-[13px] leading-relaxed">
+                                        Peralatan dicuci dengan desinfektan ozon
+                                        &amp; UV-C, siap pakai langsung di alam
+                                        bebas tanpa repot membersihkan kembali.
+                                    </CardDescription>
+                                </CardContent>
+                            </Card>
+
+                            <Card
+                                size="sm"
+                                className="relative min-h-[220px] justify-end"
                             >
-                                Mulai Sewa
+                                <div className="pointer-events-none absolute inset-0">
+                                    <ProgressiveImage
+                                        src={mapBriefingImage}
+                                        placeholder={
+                                            heroImagePlaceholders.mapBriefing
+                                        }
+                                        alt="Tim pendaki mempelajari peta rute dan navigasi"
+                                        width={1200}
+                                        height={896}
+                                    />
+                                    <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/20 to-transparent" />
+                                </div>
+
+                                <CardFooter className="relative z-10">
+                                    <p className="text-xs font-semibold text-white">
+                                        Rute &amp; Navigasi Terpandu
+                                    </p>
+                                </CardFooter>
+                            </Card>
+                        </div>
+                    </div>
+
+                    <div className="lg:col-span-3">
+                        <Card className="relative h-full min-h-[400px] justify-between lg:min-h-[535px]">
+                            <div className="pointer-events-none absolute inset-0">
+                                <ProgressiveImage
+                                    src={expeditionHikersImage}
+                                    placeholder={
+                                        heroImagePlaceholders.expeditionHikers
+                                    }
+                                    alt="Rombongan pendaki menelusuri jalur punggungan gunung di atas lautan awan"
+                                    width={768}
+                                    height={1376}
+                                />
+                                <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-black/10" />
+                            </div>
+
+                            <CardHeader className="relative z-10">
+                                <CardAction>
+                                    <Link
+                                        href={catalogIndex()}
+                                        prefetch
+                                        aria-label="Jelajahi katalog perlengkapan Buver Adventure"
+                                        className={cn(
+                                            buttonVariants({
+                                                variant: 'secondary',
+                                                size: 'icon-lg',
+                                            }),
+                                            'rounded-full bg-white text-neutral-900 shadow-xs hover:scale-105 hover:bg-white/90',
+                                        )}
+                                    >
+                                        <ArrowUpRightIcon />
+                                    </Link>
+                                </CardAction>
+                            </CardHeader>
+
+                            <CardFooter className="relative z-10 flex-col items-start gap-1">
+                                <p className="text-4xl font-bold tracking-tight text-white sm:text-[42px]">
+                                    20K+
+                                </p>
+                                <p className="text-xs font-medium text-white/90">
+                                    Pendaki &amp; Ekspedisi Terlayani
+                                </p>
+                            </CardFooter>
+                        </Card>
+                    </div>
+                </section>
+
+                <section
+                    aria-label="Statistik Buver Adventure"
+                    className="py-14 sm:py-16 lg:py-18"
+                >
+                    <dl className="mx-auto grid max-w-4xl grid-cols-1 divide-y divide-border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                        {companyStats.map((stat) => (
+                            <div
+                                key={stat.label}
+                                className="flex flex-col items-center justify-center gap-2 py-6 text-center first:pt-0 last:pb-0 sm:px-6 sm:py-2"
+                            >
+                                <dt className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
+                                    {stat.label}
+                                </dt>
+                                <dd className="order-first text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
+                                    {stat.value}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </section>
+
+                <section
+                    id="tentang"
+                    aria-labelledby="tentang-heading"
+                    className="scroll-mt-12 py-14 sm:py-16 lg:py-18"
+                >
+                    <div className="mx-auto max-w-3xl text-center">
+                        <Badge
+                            variant="outline"
+                            className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
+                        >
+                            Perjalanan Kami
+                        </Badge>
+
+                        <h2
+                            id="tentang-heading"
+                            className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl"
+                        >
+                            Tumbuh Bareng Camper Bandung
+                        </h2>
+
+                        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                            Menjadi tempat sewa alat camping pilihan utama dan
+                            terbesar di Indonesia dalam memenuhi kebutuhan
+                            kegiatan camping.
+                        </p>
+                    </div>
+
+                    <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:mt-14 md:grid-cols-2">
+                        {journeyMilestones.map((milestone) => {
+                            const MilestoneIcon = milestone.icon;
+
+                            return (
+                                <div
+                                    key={milestone.period}
+                                    className="flex flex-col justify-between bg-card p-7 sm:p-8"
+                                >
+                                    <div>
+                                        <div className="flex items-center gap-4">
+                                            <Avatar className="size-14 rounded-md after:rounded-md">
+                                                <AvatarFallback className="rounded-md bg-muted text-foreground">
+                                                    <MilestoneIcon aria-hidden="true" />
+                                                </AvatarFallback>
+                                            </Avatar>
+
+                                            <div className="flex flex-col items-start gap-0.5">
+                                                <Badge
+                                                    variant="secondary"
+                                                    className="mb-1 px-2.5 text-[11px]"
+                                                >
+                                                    {milestone.period}
+                                                </Badge>
+                                                <h3 className="text-base font-semibold tracking-tight text-foreground">
+                                                    {milestone.title}
+                                                </h3>
+                                                <p className="text-xs text-muted-foreground sm:text-[13px]">
+                                                    {milestone.subtitle}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
+                                            {milestone.description}
+                                        </p>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </section>
+
+                <section
+                    id="mengapa-kami"
+                    aria-labelledby="mengapa-kami-heading"
+                    className="scroll-mt-12 py-14 sm:py-16 lg:py-18"
+                >
+                    <div className="mx-auto max-w-3xl text-center">
+                        <Badge
+                            variant="outline"
+                            className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
+                        >
+                            Mengapa Memilih Kami
+                        </Badge>
+
+                        <h2
+                            id="mengapa-kami-heading"
+                            className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl"
+                        >
+                            Partner di Setiap{' '}
+                            <span className="font-serif font-normal italic">
+                                Langkah
+                            </span>{' '}
+                            Eksplorasi
+                        </h2>
+
+                        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                            Alasan ribuan pendaki dan komunitas mempercayakan
+                            kebutuhan perlengkapan camping mereka kepada Buver
+                            Adventure:
+                        </p>
+                    </div>
+
+                    <div className="relative mx-auto mt-12 max-w-4xl sm:mt-14">
+                        <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-8 inset-y-6 hidden bg-[linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_65%_75%_at_50%_50%,#000_45%,transparent_100%)] bg-[size:100%_28px] opacity-65 md:block"
+                        />
+
+                        <svg
+                            viewBox="0 0 800 1020"
+                            fill="none"
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0 hidden size-full text-muted-foreground/45 md:block"
+                        >
+                            <path
+                                d="M 245 140 Q 400 170 555 220 M 530 250 Q 380 325 265 445 M 275 495 Q 415 520 555 560 M 535 595 Q 465 695 415 785"
+                                stroke="currentColor"
+                                strokeWidth="1.75"
+                                strokeDasharray="6 6"
+                                strokeLinecap="round"
+                            />
+                        </svg>
+
+                        <div className="relative z-10 grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-x-16 md:gap-y-10">
+                            {whyChooseUsItems.map((item) => {
+                                const ReasonIcon = item.icon;
+
+                                return (
+                                    <Card
+                                        key={item.title}
+                                        className={cn(
+                                            'gap-3 rounded-3xl p-3.5 shadow-lg transition-transform duration-300 hover:rotate-0 sm:p-4',
+                                            item.cardClassName,
+                                        )}
+                                    >
+                                        <div
+                                            aria-hidden="true"
+                                            className="flex justify-center pt-0.5 pb-1"
+                                        >
+                                            <svg
+                                                viewBox="0 0 56 44"
+                                                className="h-9 w-12 drop-shadow-sm"
+                                            >
+                                                <ellipse
+                                                    cx="27"
+                                                    cy="37"
+                                                    rx="14"
+                                                    ry="5"
+                                                    fill="currentColor"
+                                                    className="text-foreground/15"
+                                                />
+                                                <circle
+                                                    cx="24"
+                                                    cy="21"
+                                                    r="15"
+                                                    className="fill-neutral-950 dark:fill-neutral-500"
+                                                />
+                                                <circle
+                                                    cx="28"
+                                                    cy="20"
+                                                    r="14"
+                                                    className="fill-neutral-800 dark:fill-neutral-300"
+                                                />
+                                                <circle
+                                                    cx="32"
+                                                    cy="21"
+                                                    r="11"
+                                                    className="fill-neutral-600 dark:fill-white"
+                                                />
+                                            </svg>
+                                        </div>
+
+                                        <CardContent className="flex-1 gap-3 rounded-2xl bg-muted/70 p-6 sm:p-7">
+                                            <span className="flex size-11 items-center justify-center rounded-xl bg-foreground text-background">
+                                                <ReasonIcon
+                                                    aria-hidden="true"
+                                                    className="size-5"
+                                                />
+                                            </span>
+
+                                            <div className="mt-1 flex flex-col gap-2">
+                                                <CardTitle className="text-lg font-bold tracking-tight">
+                                                    <h3>{item.title}</h3>
+                                                </CardTitle>
+                                                <CardDescription className="text-sm leading-relaxed">
+                                                    {item.description}
+                                                </CardDescription>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </section>
+
+                <section
+                    id="katalog"
+                    aria-labelledby="katalog-pilihan-heading"
+                    className="scroll-mt-12 py-14 sm:py-16 lg:py-18"
+                >
+                    <div className="mx-auto max-w-3xl text-center">
+                        <Badge
+                            variant="outline"
+                            className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
+                        >
+                            Katalog Pilihan
+                        </Badge>
+
+                        <h2
+                            id="katalog-pilihan-heading"
+                            className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl"
+                        >
+                            Perlengkapan Siap Ekspedisi
+                        </h2>
+
+                        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                            Cuplikan peralatan favorit pendaki Bandung. Cek stok
+                            sesuai tanggal sewa dan gabungkan beberapa alat
+                            dalam satu booking.
+                        </p>
+                    </div>
+
+                    {featuredEquipment.length > 0 ? (
+                        <>
+                            <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-x-6 gap-y-10 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3">
+                                {featuredEquipment.map((item) => (
+                                    <CatalogEquipmentCard
+                                        key={item.id}
+                                        equipment={item}
+                                    />
+                                ))}
+                            </div>
+
+                            <div className="mt-8 flex justify-center">
+                                <Link
+                                    href={catalogIndex()}
+                                    prefetch
+                                    className={cn(
+                                        buttonVariants({
+                                            variant: 'link',
+                                            size: 'sm',
+                                        }),
+                                        'gap-1.5 text-muted-foreground hover:text-foreground',
+                                    )}
+                                >
+                                    <span>Lihat Semua Katalog</span>
+                                    <ArrowRightIcon data-icon="inline-end" />
+                                </Link>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="mx-auto mt-12 flex max-w-5xl flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border px-6 py-14 text-center">
+                            <p className="text-sm font-medium text-foreground">
+                                Katalog alat sedang diperbarui.
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                Kunjungi halaman katalog untuk melihat daftar
+                                perlengkapan terbaru.
+                            </p>
+                            <Link
+                                href={catalogIndex()}
+                                prefetch
+                                className={buttonVariants({
+                                    variant: 'link',
+                                    size: 'sm',
+                                })}
+                            >
+                                <span>Lihat Semua Katalog</span>
+                                <ArrowRightIcon data-icon="inline-end" />
                             </Link>
                         </div>
-                    </header>
+                    )}
+                </section>
 
-                    <main className="flex-1 pb-14 sm:pb-16">
-                        <section className="mx-auto max-w-4xl pt-12 pb-14 text-center sm:pt-16 sm:pb-16 lg:pt-20 lg:pb-18">
-                            <h1 className="text-4xl leading-[1.08] font-bold tracking-[-0.03em] text-foreground sm:text-5xl lg:text-[64px]">
-                                Eksplorasi Alam Bebas,
-                                <br />
-                                <span className="font-serif font-normal italic">
-                                    Nyaman
-                                </span>{' '}
-                                Tanpa Beban
-                                <br />
-                                Peralatan
-                            </h1>
+                <section
+                    id="cara-sewa"
+                    aria-labelledby="cara-sewa-heading"
+                    className="scroll-mt-12 py-14 sm:py-16 lg:py-18"
+                >
+                    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start lg:gap-16">
+                        <div className="lg:col-span-5">
+                            <Badge
+                                variant="outline"
+                                className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
+                            >
+                                Cara Sewa
+                            </Badge>
 
-                            <p className="mx-auto mt-6 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base lg:text-[17px] lg:leading-[1.65]">
-                                Sewa perlengkapan outdoor ultralight dan
-                                higienis berstandar ekspedisi. Siap antar
-                                langsung ke basecamp atau meeting point Anda
-                                dengan garansi siap pakai 100%.
+                            <h2
+                                id="cara-sewa-heading"
+                                className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl lg:leading-[1.1]"
+                            >
+                                Tiga Langkah Mudah Siap Bertualang
+                            </h2>
+
+                            <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                                Proses penyewaan dirancang ringkas dan
+                                transparan agar Anda cukup fokus menikmati momen
+                                di alam bebas.
                             </p>
 
-                            <div className="mt-8 flex justify-center sm:mt-9">
+                            <div className="mt-8">
                                 <Link
-                                    href={
-                                        auth.user ? dashboardHref : register()
-                                    }
+                                    href={catalogIndex()}
+                                    prefetch
                                     className={cn(
                                         buttonVariants({ size: 'lg' }),
-                                        'h-12 gap-2.5 rounded-xl px-6 text-xs font-semibold has-data-[icon=inline-end]:pr-5 sm:text-sm',
+                                        'h-11 gap-2 px-6 text-xs font-semibold has-data-[icon=inline-end]:pr-5 sm:text-sm',
                                     )}
                                 >
                                     <span>Mulai Sewa Sekarang</span>
                                     <ArrowRightIcon data-icon="inline-end" />
                                 </Link>
                             </div>
-                        </section>
+                        </div>
 
-                        <section
-                            id="katalog"
-                            aria-label="Keunggulan layanan Buver Adventure"
-                            className="grid grid-cols-1 gap-5 lg:grid-cols-12"
-                        >
-                            <div className="flex flex-col gap-5 lg:col-span-3">
-                                <Card className="min-h-[195px] justify-between bg-neutral-950 text-white dark:bg-card dark:text-card-foreground">
-                                    <CardHeader>
-                                        <CardTitle className="text-5xl font-bold tracking-tight">
-                                            98%
-                                        </CardTitle>
-                                        <CardAction>
-                                            <span className="flex size-10 items-center justify-center rounded-full bg-white text-neutral-950">
-                                                <SmileIcon className="size-5" />
-                                            </span>
-                                        </CardAction>
-                                    </CardHeader>
+                        <ol className="flex flex-col lg:col-span-6 lg:col-start-7">
+                            {rentalSteps.map((step, index) => {
+                                const isLastStep =
+                                    index === rentalSteps.length - 1;
 
-                                    <CardContent>
-                                        <p className="text-sm leading-snug text-neutral-300 dark:text-muted-foreground">
-                                            Tingkat kepuasan &amp; kesiapan alat
-                                            ekspedisi
-                                        </p>
-                                    </CardContent>
-                                </Card>
-
-                                <Card
-                                    size="sm"
-                                    className="relative min-h-[300px] flex-1 justify-end"
-                                >
-                                    <div className="pointer-events-none absolute inset-0">
-                                        <ProgressiveImage
-                                            src={tentCheckImage}
-                                            placeholder={
-                                                heroImagePlaceholders.tentCheck
-                                            }
-                                            alt="Petugas mengecek pasak dan tali tenda ekspedisi"
-                                            width={896}
-                                            height={1200}
-                                        />
-                                        <div className="absolute inset-0 bg-linear-to-t from-black/35 via-transparent to-transparent" />
-                                    </div>
-
-                                    <CardFooter className="relative z-10">
-                                        <Badge
-                                            variant="secondary"
-                                            className="h-7 bg-[#eae8e3]/95 px-3.5 text-neutral-900 backdrop-blur-xs"
-                                        >
-                                            Perlengkapan Dicek
-                                        </Badge>
-                                    </CardFooter>
-                                </Card>
-                            </div>
-
-                            <div className="flex flex-col gap-5 lg:col-span-6">
-                                <Card
-                                    size="sm"
-                                    className="relative min-h-[270px] justify-end sm:min-h-[295px]"
-                                >
-                                    <div className="pointer-events-none absolute inset-0">
-                                        <ProgressiveImage
-                                            src={mountainCampImage}
-                                            placeholder={
-                                                heroImagePlaceholders.mountainCamp
-                                            }
-                                            alt="Tenda ekspedisi di punggung gunung saat matahari terbenam"
-                                            width={1376}
-                                            height={768}
-                                            fetchPriority="high"
-                                        />
-                                        <div className="absolute inset-0 bg-linear-to-t from-black/30 via-transparent to-transparent" />
-                                    </div>
-
-                                    <CardFooter className="relative z-10 justify-end">
-                                        <Badge
-                                            variant="secondary"
-                                            className="h-8 gap-1.5 bg-[#eae8e3]/95 px-3.5 text-neutral-900 backdrop-blur-xs has-data-[icon=inline-start]:pl-3"
-                                        >
-                                            <TentTreeIcon data-icon="inline-start" />
-                                            <span>
-                                                Paket Ultralight Siap Pakai
-                                            </span>
-                                        </Badge>
-                                    </CardFooter>
-                                </Card>
-
-                                <div className="grid flex-1 grid-cols-1 gap-5 sm:grid-cols-2">
-                                    <Card className="min-h-[220px] justify-between">
-                                        <CardHeader>
-                                            <Badge
-                                                variant="secondary"
-                                                className="h-6 px-2.5 text-[11px] font-semibold"
-                                            >
-                                                Standar Ekspedisi
-                                            </Badge>
-                                        </CardHeader>
-
-                                        <CardContent className="gap-2">
-                                            <CardTitle className="text-lg font-bold tracking-tight">
-                                                <h2>
-                                                    Higienis &amp; Dikalibrasi
-                                                </h2>
-                                            </CardTitle>
-                                            <CardDescription className="text-[13px] leading-relaxed">
-                                                Peralatan dicuci dengan
-                                                desinfektan ozon &amp; UV-C,
-                                                siap pakai langsung di alam
-                                                bebas tanpa repot membersihkan
-                                                kembali.
-                                            </CardDescription>
-                                        </CardContent>
-                                    </Card>
-
-                                    <Card
-                                        size="sm"
-                                        className="relative min-h-[220px] justify-end"
+                                return (
+                                    <li
+                                        key={step.number}
+                                        className="flex gap-5 sm:gap-6"
                                     >
-                                        <div className="pointer-events-none absolute inset-0">
-                                            <ProgressiveImage
-                                                src={mapBriefingImage}
-                                                placeholder={
-                                                    heroImagePlaceholders.mapBriefing
-                                                }
-                                                alt="Tim pendaki mempelajari peta rute dan navigasi"
-                                                width={1200}
-                                                height={896}
-                                            />
-                                            <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/20 to-transparent" />
-                                        </div>
-
-                                        <CardFooter className="relative z-10">
-                                            <p className="text-xs font-semibold text-white">
-                                                Rute &amp; Navigasi Terpandu
-                                            </p>
-                                        </CardFooter>
-                                    </Card>
-                                </div>
-                            </div>
-
-                            <div className="lg:col-span-3">
-                                <Card className="relative h-full min-h-[400px] justify-between lg:min-h-[535px]">
-                                    <div className="pointer-events-none absolute inset-0">
-                                        <ProgressiveImage
-                                            src={expeditionHikersImage}
-                                            placeholder={
-                                                heroImagePlaceholders.expeditionHikers
-                                            }
-                                            alt="Rombongan pendaki menelusuri jalur punggungan gunung di atas lautan awan"
-                                            width={768}
-                                            height={1376}
-                                        />
-                                        <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-black/10" />
-                                    </div>
-
-                                    <CardHeader className="relative z-10">
-                                        <CardAction>
-                                            <Link
-                                                href={
-                                                    auth.user
-                                                        ? dashboardHref
-                                                        : register()
-                                                }
-                                                aria-label="Mulai ekspedisi bersama Buver Adventure"
-                                                className={cn(
-                                                    buttonVariants({
-                                                        variant: 'secondary',
-                                                        size: 'icon-lg',
-                                                    }),
-                                                    'rounded-full bg-white text-neutral-900 shadow-xs hover:scale-105 hover:bg-white/90',
-                                                )}
-                                            >
-                                                <ArrowUpRightIcon />
-                                            </Link>
-                                        </CardAction>
-                                    </CardHeader>
-
-                                    <CardFooter className="relative z-10 flex-col items-start gap-1">
-                                        <p className="text-4xl font-bold tracking-tight text-white sm:text-[42px]">
-                                            20K+
-                                        </p>
-                                        <p className="text-xs font-medium text-white/90">
-                                            Pendaki &amp; Ekspedisi Terlayani
-                                        </p>
-                                    </CardFooter>
-                                </Card>
-                            </div>
-                        </section>
-
-                        <section
-                            aria-label="Statistik Buver Adventure"
-                            className="pt-20 sm:pt-24 lg:pt-28"
-                        >
-                            <dl className="mx-auto grid max-w-4xl grid-cols-1 divide-y divide-border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-                                {companyStats.map((stat) => (
-                                    <div
-                                        key={stat.label}
-                                        className="flex flex-col items-center justify-center gap-2 py-6 text-center first:pt-0 last:pb-0 sm:px-6 sm:py-2"
-                                    >
-                                        <dt className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
-                                            {stat.label}
-                                        </dt>
-                                        <dd className="order-first text-3xl font-bold tracking-tight text-foreground tabular-nums sm:text-4xl">
-                                            {stat.value}
-                                        </dd>
-                                    </div>
-                                ))}
-                            </dl>
-                        </section>
-
-                        <section
-                            id="tentang"
-                            aria-labelledby="tentang-heading"
-                            className="scroll-mt-20 pt-20 pb-8 sm:pt-24 lg:pt-28"
-                        >
-                            <div className="mx-auto max-w-3xl text-center">
-                                <Badge
-                                    variant="outline"
-                                    className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
-                                >
-                                    Perjalanan Kami
-                                </Badge>
-
-                                <h2
-                                    id="tentang-heading"
-                                    className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl"
-                                >
-                                    Tumbuh Bareng Camper Bandung
-                                </h2>
-
-                                <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                                    Menjadi tempat sewa alat camping pilihan
-                                    utama dan terbesar di Indonesia dalam
-                                    memenuhi kebutuhan kegiatan camping.
-                                </p>
-                            </div>
-
-                            <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:mt-14 md:grid-cols-2">
-                                {journeyMilestones.map((milestone) => {
-                                    const MilestoneIcon = milestone.icon;
-
-                                    return (
-                                        <div
-                                            key={milestone.period}
-                                            className="flex flex-col justify-between bg-card p-7 sm:p-8"
-                                        >
-                                            <div>
-                                                <div className="flex items-center gap-4">
-                                                    <Avatar className="size-14 rounded-md after:rounded-md">
-                                                        <AvatarFallback className="rounded-md bg-muted text-foreground">
-                                                            <MilestoneIcon aria-hidden="true" />
-                                                        </AvatarFallback>
-                                                    </Avatar>
-
-                                                    <div className="flex flex-col items-start gap-0.5">
-                                                        <Badge
-                                                            variant="secondary"
-                                                            className="mb-1 px-2.5 text-[11px]"
-                                                        >
-                                                            {milestone.period}
-                                                        </Badge>
-                                                        <h3 className="text-base font-semibold tracking-tight text-foreground">
-                                                            {milestone.title}
-                                                        </h3>
-                                                        <p className="text-xs text-muted-foreground sm:text-[13px]">
-                                                            {milestone.subtitle}
-                                                        </p>
-                                                    </div>
-                                                </div>
-
-                                                <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
-                                                    {milestone.description}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </section>
-
-                        <section
-                            aria-labelledby="mengapa-kami-heading"
-                            className="pt-20 pb-8 sm:pt-24 lg:pt-28"
-                        >
-                            <div className="mx-auto max-w-3xl text-center">
-                                <Badge
-                                    variant="outline"
-                                    className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
-                                >
-                                    Mengapa Memilih Kami
-                                </Badge>
-
-                                <h2
-                                    id="mengapa-kami-heading"
-                                    className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl"
-                                >
-                                    Partner di Setiap{' '}
-                                    <span className="font-serif font-normal italic">
-                                        Langkah
-                                    </span>{' '}
-                                    Eksplorasi
-                                </h2>
-
-                                <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                                    Alasan ribuan pendaki dan komunitas
-                                    mempercayakan kebutuhan perlengkapan camping
-                                    mereka kepada Buver Adventure:
-                                </p>
-                            </div>
-
-                            <div className="relative mx-auto mt-14 max-w-4xl sm:mt-16">
-                                <div
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute inset-x-8 inset-y-6 hidden bg-[linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_65%_75%_at_50%_50%,#000_45%,transparent_100%)] bg-[size:100%_28px] opacity-65 md:block"
-                                />
-
-                                <svg
-                                    viewBox="0 0 800 1020"
-                                    fill="none"
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute inset-0 hidden size-full text-muted-foreground/45 md:block"
-                                >
-                                    <path
-                                        d="M 245 140 Q 400 170 555 220 M 530 250 Q 380 325 265 445 M 275 495 Q 415 520 555 560 M 535 595 Q 465 695 415 785"
-                                        stroke="currentColor"
-                                        strokeWidth="1.75"
-                                        strokeDasharray="6 6"
-                                        strokeLinecap="round"
-                                    />
-                                </svg>
-
-                                <div className="relative z-10 grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-x-16 md:gap-y-10">
-                                    {whyChooseUsItems.map((item) => {
-                                        const ReasonIcon = item.icon;
-
-                                        return (
-                                            <Card
-                                                key={item.title}
-                                                className={cn(
-                                                    'gap-3 rounded-3xl p-3.5 shadow-lg transition-transform duration-300 hover:rotate-0 sm:p-4',
-                                                    item.cardClassName,
-                                                )}
-                                            >
+                                        <div className="flex flex-col items-center">
+                                            <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-border bg-background text-xs font-medium text-muted-foreground tabular-nums">
+                                                {step.number}
+                                            </span>
+                                            {!isLastStep && (
                                                 <div
                                                     aria-hidden="true"
-                                                    className="flex justify-center pt-0.5 pb-1"
-                                                >
-                                                    <svg
-                                                        viewBox="0 0 56 44"
-                                                        className="h-9 w-12 drop-shadow-sm"
-                                                    >
-                                                        <ellipse
-                                                            cx="27"
-                                                            cy="37"
-                                                            rx="14"
-                                                            ry="5"
-                                                            fill="currentColor"
-                                                            className="text-foreground/15"
-                                                        />
-                                                        <circle
-                                                            cx="24"
-                                                            cy="21"
-                                                            r="15"
-                                                            className="fill-neutral-950 dark:fill-neutral-500"
-                                                        />
-                                                        <circle
-                                                            cx="28"
-                                                            cy="20"
-                                                            r="14"
-                                                            className="fill-neutral-800 dark:fill-neutral-300"
-                                                        />
-                                                        <circle
-                                                            cx="32"
-                                                            cy="21"
-                                                            r="11"
-                                                            className="fill-neutral-600 dark:fill-white"
-                                                        />
-                                                    </svg>
-                                                </div>
+                                                    className="w-px flex-1 bg-border"
+                                                />
+                                            )}
+                                        </div>
 
-                                                <CardContent className="flex-1 gap-3 rounded-2xl bg-muted/70 p-6 sm:p-7">
-                                                    <span className="flex size-11 items-center justify-center rounded-xl bg-foreground text-background">
-                                                        <ReasonIcon
-                                                            aria-hidden="true"
-                                                            className="size-5"
-                                                        />
-                                                    </span>
-
-                                                    <div className="mt-1 flex flex-col gap-2">
-                                                        <CardTitle className="text-lg font-bold tracking-tight">
-                                                            <h3>
-                                                                {item.title}
-                                                            </h3>
-                                                        </CardTitle>
-                                                        <CardDescription className="text-sm leading-relaxed">
-                                                            {item.description}
-                                                        </CardDescription>
-                                                    </div>
-                                                </CardContent>
-                                            </Card>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </section>
-
-                        <section
-                            id="cara-sewa"
-                            aria-labelledby="cara-sewa-heading"
-                            className="scroll-mt-20 pt-24 pb-10 sm:pt-28 lg:pt-32"
-                        >
-                            <div className="mx-auto grid max-w-5xl grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start lg:gap-16">
-                                <div className="lg:sticky lg:top-24 lg:col-span-5">
-                                    <Badge
-                                        variant="outline"
-                                        className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
-                                    >
-                                        Cara Sewa
-                                    </Badge>
-
-                                    <h2
-                                        id="cara-sewa-heading"
-                                        className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl lg:leading-[1.1]"
-                                    >
-                                        Tiga Langkah Mudah Siap Bertualang
-                                    </h2>
-
-                                    <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                                        Proses penyewaan dirancang ringkas dan
-                                        transparan agar Anda cukup fokus
-                                        menikmati momen di alam bebas.
-                                    </p>
-
-                                    <div className="mt-8">
-                                        <Link
-                                            href={
-                                                auth.user
-                                                    ? dashboardHref
-                                                    : register()
-                                            }
+                                        <div
                                             className={cn(
-                                                buttonVariants({ size: 'lg' }),
-                                                'h-11 gap-2 px-6 text-xs font-semibold has-data-[icon=inline-end]:pr-5 sm:text-sm',
+                                                'pt-2.5',
+                                                !isLastStep && 'pb-10 sm:pb-12',
                                             )}
                                         >
-                                            <span>Mulai Sewa Sekarang</span>
-                                            <ArrowRightIcon data-icon="inline-end" />
-                                        </Link>
-                                    </div>
-                                </div>
+                                            <h3 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
+                                                {step.title}
+                                            </h3>
+                                            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                                                {step.description}
+                                            </p>
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ol>
+                    </div>
+                </section>
 
-                                <ol className="flex flex-col lg:col-span-6 lg:col-start-7">
-                                    {rentalSteps.map((step, index) => {
-                                        const isLastStep =
-                                            index === rentalSteps.length - 1;
+                <section
+                    aria-labelledby="cta-heading"
+                    className="py-14 sm:py-16 lg:py-18"
+                >
+                    <div className="grid w-full grid-cols-1 overflow-hidden rounded-3xl border border-neutral-800/80 bg-neutral-950 text-white shadow-sm md:grid-cols-12 dark:border-border dark:bg-card dark:text-card-foreground">
+                        <div className="relative aspect-[16/10] w-full overflow-hidden md:col-span-5 md:aspect-auto md:min-h-[320px] lg:min-h-[360px]">
+                            <ProgressiveImage
+                                src={ctaPineCampImage}
+                                placeholder={heroImagePlaceholders.ctaCamp}
+                                alt="Tenda dan peralatan camping Buver Adventure di hutan pinus pagi hari"
+                                width={960}
+                                height={720}
+                                loading="lazy"
+                                containerClassName="md:absolute md:inset-0"
+                            />
+                        </div>
 
-                                        return (
-                                            <li
-                                                key={step.number}
-                                                className="flex gap-5 sm:gap-6"
-                                            >
-                                                <div className="flex flex-col items-center">
-                                                    <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-border bg-background text-xs font-medium text-muted-foreground tabular-nums">
-                                                        {step.number}
-                                                    </span>
-                                                    {!isLastStep && (
-                                                        <div
-                                                            aria-hidden="true"
-                                                            className="w-px flex-1 bg-border"
-                                                        />
-                                                    )}
-                                                </div>
+                        <div className="flex flex-col justify-center gap-5 px-7 py-9 sm:px-10 sm:py-12 md:col-span-7 lg:px-16 lg:py-16">
+                            <div className="flex flex-col gap-2">
+                                <p className="text-sm font-semibold tracking-tight text-white/90 dark:text-foreground">
+                                    Siap Berangkat?
+                                </p>
 
-                                                <div
-                                                    className={cn(
-                                                        'pt-2.5',
-                                                        !isLastStep &&
-                                                            'pb-10 sm:pb-12',
-                                                    )}
-                                                >
-                                                    <h3 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                                                        {step.title}
-                                                    </h3>
-                                                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                                                        {step.description}
-                                                    </p>
-                                                </div>
-                                            </li>
-                                        );
-                                    })}
-                                </ol>
+                                <h2
+                                    id="cta-heading"
+                                    className="text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl dark:text-foreground"
+                                >
+                                    Mulai Petualanganmu
+                                </h2>
                             </div>
-                        </section>
-                    </main>
-                </div>
+
+                            <p className="max-w-xl text-sm leading-relaxed text-neutral-400 sm:text-base dark:text-muted-foreground">
+                                Lengkapi perjalanan solo maupun ekspedisi grup
+                                dengan 105+ perlengkapan outdoor bersih, wangi,
+                                dan siap pakai. Cek stok sesuai tanggal sewa dan
+                                pesan langsung tanpa ribet.
+                            </p>
+
+                            <div className="pt-2">
+                                <Link
+                                    href={catalogIndex()}
+                                    prefetch
+                                    className={cn(
+                                        buttonVariants({ size: 'lg' }),
+                                        'h-11 gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-neutral-950 hover:bg-neutral-200 has-data-[icon=inline-end]:pr-5 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90',
+                                    )}
+                                >
+                                    <span>Lihat Katalog Alat</span>
+                                    <ArrowRightIcon data-icon="inline-end" />
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <ContactSection />
+
+                <LandingFooter />
             </div>
         </>
     );
