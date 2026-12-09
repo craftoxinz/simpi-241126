@@ -17,6 +17,8 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $equipment_unit_id
+ * @property int|null $booking_id
+ * @property int|null $booking_item_id
  * @property UnitEventType $type
  * @property UnitEventDirection $direction
  * @property EquipmentUnitCondition|null $unit_condition
@@ -24,10 +26,14 @@ use Illuminate\Support\Carbon;
  * @property int $staff_id
  * @property Carbon $created_at
  * @property-read EquipmentUnit $equipmentUnit
+ * @property-read Booking|null $booking
+ * @property-read BookingItem|null $bookingItem
  * @property-read User $staff
  */
 #[Fillable([
     'equipment_unit_id',
+    'booking_id',
+    'booking_item_id',
     'type',
     'direction',
     'unit_condition',
@@ -65,6 +71,26 @@ class UnitEvent extends Model
     public function equipmentUnit(): BelongsTo
     {
         return $this->belongsTo(EquipmentUnit::class)->withTrashed();
+    }
+
+    /**
+     * Get the booking associated with this rental handover or return event.
+     *
+     * @return BelongsTo<Booking, $this>
+     */
+    public function booking(): BelongsTo
+    {
+        return $this->belongsTo(Booking::class);
+    }
+
+    /**
+     * Get the booking item fulfilled by the physical unit in this event.
+     *
+     * @return BelongsTo<BookingItem, $this>
+     */
+    public function bookingItem(): BelongsTo
+    {
+        return $this->belongsTo(BookingItem::class);
     }
 
     /**

@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, EquipmentPhoto> $photos
  * @property-read EquipmentPhoto|null $primaryPhoto
  * @property-read Collection<int, UnitEvent> $unitEvents
+ * @property-read Collection<int, BookingItem> $bookingItems
  */
 #[Table('equipment')]
 #[Fillable([
@@ -126,5 +127,15 @@ class Equipment extends Model
     {
         return $this->hasManyThrough(UnitEvent::class, EquipmentUnit::class)
             ->withTrashedParents();
+    }
+
+    /**
+     * Get all booking items referencing this equipment model.
+     *
+     * @return HasMany<BookingItem, $this>
+     */
+    public function bookingItems(): HasMany
+    {
+        return $this->hasMany(BookingItem::class);
     }
 }
