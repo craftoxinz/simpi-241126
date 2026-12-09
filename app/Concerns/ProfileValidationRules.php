@@ -14,11 +14,12 @@ trait ProfileValidationRules
      *
      * @return array<string, array<int, Unique|ValidationRule|array<mixed>|string>>
      */
-    protected function profileRules(?int $userId = null): array
+    protected function profileRules(?int $userId = null, bool $requirePhoneNumber = false): array
     {
         return [
             'name' => $this->nameRules(),
             'email' => $this->emailRules($userId),
+            'phone_number' => $this->phoneNumberRules($requirePhoneNumber),
         ];
     }
 
@@ -47,6 +48,22 @@ trait ProfileValidationRules
             $userId === null
                 ? Rule::unique(User::class)
                 : Rule::unique(User::class)->ignore($userId),
+        ];
+    }
+
+    /**
+     * Get the validation rules used to validate user WhatsApp / phone numbers (FR-12.5).
+     *
+     * @return array<int, Unique|ValidationRule|array<mixed>|string>
+     */
+    protected function phoneNumberRules(bool $required = false): array
+    {
+        return [
+            $required ? 'required' : 'nullable',
+            'string',
+            'min:8',
+            'max:20',
+            'regex:/^[0-9+\-\s()]+$/',
         ];
     }
 }

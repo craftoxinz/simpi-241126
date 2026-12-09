@@ -6,7 +6,7 @@
 | ----------------------- | --------------------- |
 | **Versi**               | 0.3 (Draft)           |
 | **Dibuat**              | 27 November 2026      |
-| **Terakhir diperbarui** | 6 Desember 2026       |
+| **Terakhir diperbarui** | 9 Desember 2026       |
 | **Pembuat**             | Randie Syaeful Azahli |
 | **Status**              | Draft                 |
 
@@ -140,28 +140,28 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = nice-to-have.
 
 ### 6.1 Katalog Alat (FR-01)
 
-| ID      | Requirement                                                                                                           | Prioritas |
-| ------- | --------------------------------------------------------------------------------------------------------------------- | --------- |
-| FR-01.1 | Penyewa dapat melihat daftar alat beserta foto, deskripsi, kondisi, kapasitas, dan harga sewa per hari                | P0        |
-| FR-01.2 | Katalog dapat diakses tanpa login                                                                                     | P0        |
-| FR-01.3 | Penyewa dapat mencari alat berdasarkan nama                                                                           | P0        |
-| FR-01.4 | Penyewa dapat memfilter berdasarkan kategori (Tenda, Carrier & Tas, Memasak, Pendakian, dll.) dan status ketersediaan | P1        |
-| FR-01.5 | Halaman detail alat menampilkan galeri foto, spesifikasi, dan kondisi                                                 | P0        |
+| ID      | Requirement                                                                                                                                                     | Prioritas |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| FR-01.1 | Penyewa dapat melihat daftar alat beserta foto, kategori, kapasitas, ringkasan ketersediaan & kondisi, dan harga sewa per hari (deskripsi lengkap pada detail)  | P0        |
+| FR-01.2 | Katalog dapat diakses tanpa login                                                                                                                               | P0        |
+| FR-01.3 | Penyewa dapat mencari alat berdasarkan nama, kategori, kapasitas, deskripsi, atau spesifikasi, serta mengurutkan hasil (terbaru, nama, harga)                   | P0        |
+| FR-01.4 | Penyewa dapat memfilter berdasarkan kategori (Tenda, Carrier & Tas, Memasak, Pendakian, dll.), rentang tanggal sewa, dan status ketersediaan (_Hanya Tersedia_) | P1        |
+| FR-01.5 | Halaman detail alat menampilkan galeri foto, deskripsi, spesifikasi, dan kondisi armada                                                                         | P0        |
 
 ### 6.2 Booking Online (FR-02)
 
-| ID       | Requirement                                                                                                                                               | Prioritas |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| FR-02.1  | Sistem menampilkan status ketersediaan alat (tersedia/tidak tersedia) untuk rentang tanggal yang dipilih penyewa, tanpa tampilan kalender                 | P0        |
-| FR-02.2  | Penyewa memilih tanggal mulai dan selesai; sistem menghitung durasi dan total harga                                                                       | P0        |
-| FR-02.3  | Penyewa yang sudah login dapat membuat booking tanpa menghubungi staf toko lewat chat                                                                     | P0        |
-| FR-02.4  | Sistem mengunci ketersediaan alat saat booking dibuat sesuai BR-01, sehingga tidak ada dobel booking                                                      | P0        |
-| FR-02.5  | Sistem menolak booking yang bentrok dengan jadwal yang sudah terkunci, termasuk saat dua permintaan masuk hampir bersamaan                                | P0        |
-| FR-02.6  | Kasir (atau pemilik/manager) dapat menerima atau menolak booking sesuai BR-03 dan BR-08; booking yang ditolak melepas alat (BR-02)                        | P0        |
-| FR-02.7  | Penyewa dapat membatalkan booking miliknya sendiri sesuai BR-04; alat yang terkunci langsung dilepas (BR-02)                                              | P0        |
-| FR-02.8  | Penyewa dapat mengajukan pembatalan sesuai BR-04; kasir (atau pemilik/manager) menyetujui atau menolak pengajuan, dan alat dilepas bila disetujui (BR-02) | P0        |
-| FR-02.9  | Sistem melepas otomatis booking yang belum diproses kasir sesuai BR-03 (status expired); alat kembali tersedia (BR-02)                                    | P0        |
-| FR-02.10 | Halaman booking dan invoice memberi tahu penyewa bahwa KTP asli wajib dibawa saat serah terima (BR-10)                                                    | P1        |
+| ID       | Requirement                                                                                                                                                                                                             | Prioritas |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| FR-02.1  | Sistem menampilkan status dan jumlah ketersediaan alat secara real-time untuk rentang tanggal yang dipilih penyewa lewat pemilih rentang tanggal (_date-range picker_), tanpa tampilan kalender ketersediaan bulanan    | P0        |
+| FR-02.2  | Penyewa memilih tanggal mulai dan selesai (`end_date > start_date`, minimal 1 hari sewa); sistem menghitung durasi, estimasi total harga, dan estimasi DP 50%                                                           | P0        |
+| FR-02.3  | Penyewa yang sudah login dapat mengumpulkan beberapa alat ke **Tas Sewa** dan membuat booking dalam satu transaksi tanpa menghubungi staf lewat chat; pengunjung yang belum login diarahkan masuk saat menambahkan alat | P0        |
+| FR-02.4  | Sistem mengunci ketersediaan alat saat booking dibuat sesuai BR-01, sehingga tidak ada dobel booking                                                                                                                    | P0        |
+| FR-02.5  | Sistem menolak booking yang bentrok dengan jadwal yang sudah terkunci, termasuk saat dua permintaan masuk hampir bersamaan                                                                                              | P0        |
+| FR-02.6  | Kasir (atau pemilik/manager) dapat menerima atau menolak booking sesuai BR-03 dan BR-08; booking yang ditolak melepas alat (BR-02)                                                                                      | P0        |
+| FR-02.7  | Penyewa dapat membatalkan booking miliknya sendiri sesuai BR-04; alat yang terkunci langsung dilepas (BR-02)                                                                                                            | P0        |
+| FR-02.8  | Penyewa dapat mengajukan pembatalan sesuai BR-04; kasir (atau pemilik/manager) menyetujui atau menolak pengajuan, dan alat dilepas bila disetujui (BR-02)                                                               | P0        |
+| FR-02.9  | Sistem melepas otomatis booking yang belum diproses kasir sesuai BR-03 (status expired); alat kembali tersedia (BR-02)                                                                                                  | P0        |
+| FR-02.10 | Halaman booking dan invoice memberi tahu penyewa bahwa KTP asli wajib dibawa saat serah terima (BR-10)                                                                                                                  | P1        |
 
 ### 6.3 Invoice & Bukti Transaksi (FR-03)
 
@@ -250,14 +250,14 @@ Prioritas: **P0** = wajib MVP, **P1** = penting, **P2** = nice-to-have.
 
 ### 6.12 Autentikasi & Hak Akses (FR-12)
 
-| ID      | Requirement                                                                                                                  | Prioritas |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------- | --------- |
-| FR-12.1 | Staf/pengelola (admin, kasir, petugas gudang, pemilik/manager) dapat login dan logout                                        | P0        |
-| FR-12.2 | Setiap akun staf/pengelola memiliki tepat satu peran: admin (super admin), kasir, petugas gudang, atau pemilik/manager       | P0        |
-| FR-12.3 | Halaman dan aksi dashboard hanya dapat diakses sesuai matriks hak akses di bawah; akses di luar peran ditolak di sisi server | P0        |
-| FR-12.4 | Admin (dan pemilik/manager sesuai kebijakan) dapat menambah, menonaktifkan, dan menetapkan peran akun staf                   | P0        |
-| FR-12.5 | Penyewa wajib registrasi akun (nama, email, nomor WhatsApp, dan kata sandi) dan login sebelum membuat booking (BR-05)        | P0        |
-| FR-12.6 | Penyewa dapat login, logout, dan mengatur ulang kata sandi                                                                   | P1        |
+| ID      | Requirement                                                                                                                                                                                               | Prioritas |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| FR-12.1 | Staf/pengelola (admin, kasir, petugas gudang, pemilik/manager) dapat login dan logout                                                                                                                     | P0        |
+| FR-12.2 | Setiap akun staf/pengelola memiliki tepat satu peran: admin (super admin), kasir, petugas gudang, atau pemilik/manager                                                                                    | P0        |
+| FR-12.3 | Halaman dan aksi dashboard hanya dapat diakses sesuai matriks hak akses di bawah; akses di luar peran ditolak di sisi server                                                                              | P0        |
+| FR-12.4 | Admin (dan pemilik/manager sesuai kebijakan) dapat menambah, menonaktifkan, dan menetapkan peran akun staf; akun staf dinonaktifkan dan tidak dapat dihapus mandiri                                       | P0        |
+| FR-12.5 | Penyewa wajib registrasi akun (nama, email, nomor WhatsApp, dan kata sandi) dan login sebelum membuat booking (BR-05)                                                                                     | P0        |
+| FR-12.6 | Penyewa dapat login, logout, memperbarui profil (termasuk nomor WhatsApp), dan mengatur ulang kata sandi; akun penyewa yang sudah memiliki riwayat pemesanan tidak dapat dihapus agar jejak audit terjaga | P1        |
 
 **Matriks hak akses (lihat catatan pada Open Question 6):**
 
@@ -470,7 +470,7 @@ Hal-hal yang belum dijelaskan di proposal dan perlu diputuskan sebelum atau sela
 2. **Tarif denda dan ganti rugi:** berapa tarif denda per hari keterlambatan, dan bagaimana nominal ganti rugi kerusakan ditentukan (diputuskan kasir saat pengembalian, atau memakai daftar harga per alat)?
 3. **Pembatalan dan perubahan booking:** aturan dasar sudah ditetapkan (penyewa membatalkan sendiri dalam 6 jam, setelahnya lewat pengajuan). Belum ditentukan: siapa yang memutuskan pengajuan (kasir atau pemilik/manager), apakah DP dikembalikan penuh saat booking dibatalkan, dan apakah booking boleh diubah (tanggal atau alat) tanpa dibatalkan.
 4. **Keterlambatan pengembalian:** belum ada aturan denda atau status "terlambat".
-5. **Mockup menampilkan kolom dan menu tambahan** (Customers, Settings, tombol "Tambah ke Tas", harga spesial). Perlu diputuskan mana yang masuk MVP.
+5. **Mockup menampilkan kolom dan menu tambahan** (Customers, Settings, tombol "Tambah ke Tas", harga spesial). Fitur **Tas Sewa** (_Tambah ke Tas_ untuk booking multi-alat khusus penyewa yang sudah login) dan **Pengaturan akun** (_Settings_) sudah masuk ke MVP, daftar pelanggan (_Customers_) masuk modul kasir/pemilik (FR-11.2), sedangkan harga spesial ditunda di luar MVP.
 6. **Hak akses per peran:** pemisahan utama pada matriks bagian 6.12 sudah ditetapkan — petugas gudang khusus mengelola inventaris (daftar alat, unit fisik, kategori alat, cetak QR, mutasi keluar-masuk gudang, dan log inventaris) tanpa akses ke pesanan, pelanggan, serah terima/pengembalian sewa, laporan, maupun keuangan; kasir mengelola pesanan, pelanggan, pembayaran, KTP, serta scan QR serah terima dan pengembalian sewa; laporan & keuangan hanya untuk pemilik/manager (dan admin). Hal yang masih terbuka untuk dikonfirmasi: apakah kasir boleh mencatat pengeluaran operasional kecil.
 7. **DP yang sudah dibayar tetapi booking kedaluwarsa:** jika penyewa sudah membayar DP tetapi kasir tidak memproses dalam 7 x 24 jam, bagaimana perlakuan uang DP tersebut (dikembalikan otomatis, atau kasir wajib menyelesaikannya secara manual)?
 

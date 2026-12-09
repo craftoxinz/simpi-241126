@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Fortify\Features;
 
 class ProfileController extends Controller
 {
@@ -19,9 +22,13 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        /** @var User $user */
+        $user = $request->user();
+
         return Inertia::render('settings/profile', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => Features::enabled(Features::emailVerification()),
             'status' => $request->session()->get('status'),
+            'canDeleteAccount' => $this->canDeleteAccount($user),
         ]);
     }
 
@@ -30,13 +37,15 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        /** @var User $user */
+        $user = $request->user();
+        $user->fill($request->validated());
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        $user->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 
@@ -48,7 +57,18 @@ class ProfileController extends Controller
      */
     public function destroy(ProfileDeleteRequest $request): RedirectResponse
     {
+        /** @var User $user */
         $user = $request->user();
+
+        if ($user->role !== UserRole::Customer) {
+            abort(403, 'Akun staf tidak dapat dihapus secara mandiri. Hubungi pengelola untuk menonaktifkan akun.');
+        }
+
+        if ($user->bookings()->exists()) {
+            throw ValidationException::withMessages([
+                'password' => 'Akun tidak dapat dihapus karena masih memiliki riwayat pemesanan.',
+            ]);
+        }
 
         Auth::logout();
 
@@ -58,5 +78,13 @@ class ProfileController extends Controller
         $request->session()->regenerateToken();
 
         return redirect('/');
+    }
+
+    /**
+     * Determine whether the authenticated user is eligible to self-delete their account (FR-12.4, FR-11.1).
+     */
+    private function canDeleteAccount(User $user): bool
+    {
+        return $user->role === UserRole::Customer && $user->bookings()->doesntExist();
     }
 }

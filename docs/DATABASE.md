@@ -6,7 +6,7 @@
 | ----------------------- | --------------------- |
 | **Versi**               | 0.1 (Draft)           |
 | **Dibuat**              | 29 November 2026      |
-| **Terakhir diperbarui** | 6 Desember 2026       |
+| **Terakhir diperbarui** | 9 Desember 2026       |
 | **Pembuat**             | Randie Syaeful Azahli |
 | **Acuan**               | PRD versi 0.3 (Draft) |
 
@@ -121,16 +121,17 @@ Mendukung: FR-01, FR-06.1, FR-06.6.
 
 ### 3.4 `equipment_photos`
 
-| Kolom                      | Tipe                         | Null | Keterangan                     |
-| -------------------------- | ---------------------------- | :--: | ------------------------------ |
-| `id`                       | bigint unsigned, PK          |      |                                |
-| `equipment_id`             | FK → `equipment.id`, cascade |      |                                |
-| `path`                     | string(255)                  |      | Lokasi berkas di storage       |
-| `original_name`            | string(255)                  |  ✓   | Nama berkas asli saat diunggah |
-| `file_size`                | int unsigned                 |  ✓   | Ukuran berkas dalam byte       |
-| `sort_order`               | smallint unsigned            |      | Default 0                      |
-| `is_primary`               | boolean                      |      | Foto utama untuk kartu katalog |
-| `created_at`, `updated_at` | timestamp                    |  ✓   |                                |
+| Kolom                      | Tipe                         | Null | Keterangan                                          |
+| -------------------------- | ---------------------------- | :--: | --------------------------------------------------- |
+| `id`                       | bigint unsigned, PK          |      |                                                     |
+| `equipment_id`             | FK → `equipment.id`, cascade |      |                                                     |
+| `path`                     | string(255)                  |      | Lokasi berkas di storage                            |
+| `original_name`            | string(255)                  |  ✓   | Nama berkas asli saat diunggah                      |
+| `file_size`                | int unsigned                 |  ✓   | Ukuran berkas dalam byte                            |
+| `placeholder_data_url`     | text                         |  ✓   | Data URL gambar LQIP (blur-up placeholder) untuk UI |
+| `sort_order`               | smallint unsigned            |      | Default 0                                           |
+| `is_primary`               | boolean                      |      | Foto utama untuk kartu katalog                      |
+| `created_at`, `updated_at` | timestamp                    |  ✓   |                                                     |
 
 Mendukung: FR-01.5, FR-06.4.
 
@@ -280,8 +281,8 @@ Buku besar keluar-masuk dan riwayat siklus hidup per unit (_append-only ledger_ 
 | ------------------- | ------------------------- | :--: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`                | bigint unsigned, PK       |      |                                                                                                                                                                                                                                                                                         |
 | `equipment_unit_id` | FK → `equipment_units.id` |      |                                                                                                                                                                                                                                                                                         |
-| `booking_id`        | FK → `bookings.id`        |  ✓   | Terisi hanya untuk event sewa (`handover`, `return`). Ditambahkan melalui migration lanjutan saat modul booking diimplementasikan                                                                                                                                                       |
-| `booking_item_id`   | FK → `booking_items.id`   |  ✓   | Item booking yang dipenuhi unit ini untuk event sewa. Ditambahkan melalui migration lanjutan saat modul booking diimplementasikan                                                                                                                                                       |
+| `booking_id`        | FK → `bookings.id`        |  ✓   | Terisi hanya untuk event sewa (`handover`, `return`)                                                                                                                                                                                                                                    |
+| `booking_item_id`   | FK → `booking_items.id`   |  ✓   | Item booking yang dipenuhi unit ini untuk event sewa                                                                                                                                                                                                                                    |
 | `type`              | string(30)                |      | `stock_in`, `maintenance_out`, `maintenance_in`, `deactivated`, `reactivated`, `retired`, `condition_updated`, `handover`, `return`                                                                                                                                                     |
 | `direction`         | string(15)                |      | Kelompok aktivitas: `in` (masuk: stok baru, pengembalian sewa, selesai perawatan), `out` (keluar: serah terima sewa, keluar perawatan, arsip unit), `status` (nonaktifkan/aktifkan unit), `audit` (pembaruan kondisi). Diderivasi otomatis dari `type` untuk filter dan statistik cepat |
 | `unit_condition`    | string(50)                |  ✓   | Snapshot kondisi unit saat kejadian (`good`, `minor_damage`, `major_damage`) (FR-09.2)                                                                                                                                                                                                  |
@@ -331,22 +332,23 @@ Mendukung: FR-14, FR-15.5.
 
 ### 4.1 Indeks tambahan
 
-| Tabel               | Indeks                                             | Alasan                                                                                                          |
-| ------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `equipment`         | (`deleted_at`, `is_active`, `name`)                | Daftar alat aktif, pencarian/pengurutan katalog, dan ringkasan kesiapan katalog di dasbor gudang                |
-| `equipment_units`   | (`equipment_id`, `deleted_at`, `status`)           | Agregasi stok per alat, perhitungan `can_delete` (BR-20), dan daftar unit pada halaman detail alat              |
-| `equipment_photos`  | (`equipment_id`, `is_primary`, `sort_order`, `id`) | Pengambilan foto utama (`primary_photo`) dan pengurutan galeri foto alat                                        |
-| `bookings`          | (`status`, `start_date`, `end_date`)               | Cek ketersediaan dan filter pesanan                                                                             |
-| `bookings`          | (`status`, `expires_at`)                           | Job kedaluwarsa                                                                                                 |
-| `bookings`          | (`user_id`, `created_at`)                          | Riwayat penyewa                                                                                                 |
-| `booking_items`     | `equipment_id`                                     | Cek ketersediaan dan alat terlaris                                                                              |
-| `unit_events`       | (`equipment_unit_id`, `created_at`)                | Riwayat per unit                                                                                                |
-| `unit_events`       | (`direction`, `created_at`)                        | Filter kelompok aktivitas (`masuk`/`keluar`/`status`/`audit`) dan ringkasan bulanan pada halaman Log Inventaris |
-| `unit_events`       | (`type`, `created_at`)                             | Filter jenis aktivitas mutasi dan riwayat sewa                                                                  |
-| `unit_events`       | `created_at`                                       | Urutan log terbaru secara global dan filter rentang waktu                                                       |
-| `unit_events`       | (`booking_item_id`, `type`)                        | Menghitung sisa unit yang belum diserahkan (ditambahkan bersama modul booking)                                  |
-| `financial_records` | (`type`, `transaction_date`)                       | Laporan bulanan                                                                                                 |
-| `reviews`           | (`equipment_id`, `is_hidden`)                      | Rating rata-rata                                                                                                |
+| Tabel                   | Indeks                                             | Alasan                                                                                                          |
+| ----------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `equipment`             | (`deleted_at`, `is_active`, `name`)                | Daftar alat aktif, pencarian/pengurutan katalog, dan ringkasan kesiapan katalog di dasbor gudang                |
+| `equipment_units`       | (`equipment_id`, `deleted_at`, `status`)           | Agregasi stok per alat, perhitungan `can_delete` (BR-20), dan daftar unit pada halaman detail alat              |
+| `equipment_photos`      | (`equipment_id`, `is_primary`, `sort_order`, `id`) | Pengambilan foto utama (`primary_photo`) dan pengurutan galeri foto alat                                        |
+| `bookings`              | (`status`, `start_date`, `end_date`)               | Cek ketersediaan dan filter pesanan                                                                             |
+| `bookings`              | (`status`, `expires_at`)                           | Job kedaluwarsa                                                                                                 |
+| `bookings`              | (`user_id`, `created_at`)                          | Riwayat penyewa                                                                                                 |
+| `booking_items`         | `equipment_id`                                     | Cek ketersediaan dan alat terlaris                                                                              |
+| `cancellation_requests` | (`booking_id`, `status`)                           | Cek pengajuan pembatalan aktif per booking                                                                      |
+| `unit_events`           | (`equipment_unit_id`, `created_at`)                | Riwayat per unit                                                                                                |
+| `unit_events`           | (`direction`, `created_at`)                        | Filter kelompok aktivitas (`masuk`/`keluar`/`status`/`audit`) dan ringkasan bulanan pada halaman Log Inventaris |
+| `unit_events`           | (`type`, `created_at`)                             | Filter jenis aktivitas mutasi dan riwayat sewa                                                                  |
+| `unit_events`           | `created_at`                                       | Urutan log terbaru secara global dan filter rentang waktu                                                       |
+| `unit_events`           | (`booking_item_id`, `type`)                        | Menghitung sisa unit yang belum diserahkan                                                                      |
+| `financial_records`     | (`type`, `transaction_date`)                       | Laporan bulanan                                                                                                 |
+| `reviews`               | (`equipment_id`, `is_hidden`)                      | Rating rata-rata                                                                                                |
 
 ### 4.2 Ketersediaan dan pencegahan dobel booking
 

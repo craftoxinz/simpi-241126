@@ -18,11 +18,14 @@ type PageProps = {
 export default function Profile({
     mustVerifyEmail,
     status,
+    canDeleteAccount,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
+    canDeleteAccount: boolean;
 }) {
     const { auth } = usePage<PageProps>().props;
+    const isCustomer = auth.user.role === 'customer';
 
     return (
         <>
@@ -34,7 +37,7 @@ export default function Profile({
                 <Heading
                     variant="small"
                     title="Profil"
-                    description="Perbarui nama dan alamat email Anda"
+                    description="Perbarui nama, alamat email, dan nomor WhatsApp Anda"
                 />
 
                 <Form
@@ -85,6 +88,34 @@ export default function Profile({
                                 />
                             </div>
 
+                            <div className="grid gap-2">
+                                <Label htmlFor="phone_number">
+                                    Nomor WhatsApp
+                                    {!isCustomer && (
+                                        <span className="font-normal text-muted-foreground">
+                                            {' '}
+                                            (opsional)
+                                        </span>
+                                    )}
+                                </Label>
+
+                                <Input
+                                    id="phone_number"
+                                    type="tel"
+                                    className="mt-1 block w-full"
+                                    defaultValue={auth.user.phone_number ?? ''}
+                                    name="phone_number"
+                                    required={isCustomer}
+                                    autoComplete="tel"
+                                    placeholder="08xx-xxxx-xxxx"
+                                />
+
+                                <InputError
+                                    className="mt-2"
+                                    message={errors.phone_number}
+                                />
+                            </div>
+
                             {mustVerifyEmail &&
                                 auth.user.email_verified_at === null && (
                                     <div>
@@ -124,7 +155,7 @@ export default function Profile({
                 </Form>
             </div>
 
-            <DeleteUser />
+            {canDeleteAccount && <DeleteUser />}
         </>
     );
 }

@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Settings;
 
 use App\Concerns\ProfileValidationRules;
+use App\Enums\UserRole;
+use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -16,8 +18,19 @@ class ProfileUpdateRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $prepared = [];
+
         if (config('fortify.lowercase_usernames') && is_string($this->input('email'))) {
-            $this->merge(['email' => Str::lower($this->input('email'))]);
+            $prepared['email'] = Str::lower(trim($this->input('email')));
+        }
+
+        if ($this->has('phone_number') && is_string($this->input('phone_number'))) {
+            $phoneNumber = trim($this->input('phone_number'));
+            $prepared['phone_number'] = $phoneNumber !== '' ? $phoneNumber : null;
+        }
+
+        if ($prepared !== []) {
+            $this->merge($prepared);
         }
     }
 
@@ -28,6 +41,26 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        /** @var User $user */
+        $user = $this->user();
+
+        return $this->profileRules(
+            userId: $user->id,
+            requirePhoneNumber: $user->role === UserRole::Customer,
+        );
+    }
+
+    /**
+     * Get custom attributes for validator errors.
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'name' => 'nama lengkap',
+            'email' => 'alamat email',
+            'phone_number' => 'nomor WhatsApp',
+        ];
     }
 }
