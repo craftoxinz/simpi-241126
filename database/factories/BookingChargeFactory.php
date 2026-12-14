@@ -51,7 +51,7 @@ class BookingChargeFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'paid_at' => now(),
-            'financial_record_id' => $financialRecord?->id ?? FinancialRecord::factory(),
+            'financial_record_id' => $financialRecord !== null ? $financialRecord->id : FinancialRecord::factory(),
         ]);
     }
 }

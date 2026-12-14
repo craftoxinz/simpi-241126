@@ -265,7 +265,7 @@ class BookingController extends Controller
      * Fetch paginated bookings for the staff bookings table.
      *
      * @param  list<string>|null  $filterStatuses
-     * @return LengthAwarePaginator<int, array<string, mixed>>
+     * @return LengthAwarePaginator<int, mixed>
      */
     private function paginatedBookings(string $statusFilter, ?array $filterStatuses, string $search): LengthAwarePaginator
     {

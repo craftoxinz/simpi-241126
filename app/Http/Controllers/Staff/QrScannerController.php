@@ -119,7 +119,7 @@ class QrScannerController extends Controller
             ->map(static fn (EquipmentUnit $unit): array => [
                 'unit_code' => $unit->unit_code,
                 'equipment_id' => $unit->equipment_id,
-                'equipment_name' => $unit->equipment?->name ?? 'Alat',
+                'equipment_name' => $unit->equipment->name,
                 'status' => $unit->status->value,
             ])
             ->values()

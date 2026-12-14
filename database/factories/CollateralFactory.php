@@ -40,7 +40,7 @@ class CollateralFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'status' => CollateralStatus::Returned,
             'returned_at' => now(),
-            'returned_by' => $staff?->id ?? User::factory()->cashier(),
+            'returned_by' => $staff !== null ? $staff->id : User::factory()->cashier(),
         ]);
     }
 }

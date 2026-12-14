@@ -61,7 +61,7 @@ class CustomerController extends Controller
                 'returned_bookings_count' => (int) ($customer->returned_bookings_count ?? 0),
                 'active_bookings_count' => (int) ($customer->active_bookings_count ?? 0),
                 'completed_spend' => (float) ($customer->completed_spend ?? 0),
-                'last_booking_at' => $customer->bookings_max_created_at,
+                'last_booking_at' => $customer->getAttribute('bookings_max_created_at'),
             ]);
 
         return Inertia::render('staff/customers/index', [

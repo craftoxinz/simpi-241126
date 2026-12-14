@@ -73,7 +73,7 @@ class CustomerBookingController extends Controller
      * Fetch the paginated booking summaries for the customer bookings list.
      *
      * @param  list<string>|null  $filterStatuses
-     * @return LengthAwarePaginator<int, array<string, mixed>>
+     * @return LengthAwarePaginator<int, mixed>
      */
     private function paginatedBookings(User $user, ?array $filterStatuses, string $search): LengthAwarePaginator
     {
@@ -138,8 +138,8 @@ class CustomerBookingController extends Controller
                     'created_at' => $booking->created_at?->toIso8601String(),
                     'items_count' => (int) ($booking->items_count ?? 0),
                     'total_units' => (int) ($booking->items_sum_quantity ?? 0),
-                    'first_item_name' => $firstItem?->equipment?->name ?? 'Perlengkapan Outdoor',
-                    'first_item_photo_url' => $firstItem?->equipment?->primaryPhoto?->url(),
+                    'first_item_name' => $firstItem !== null ? $firstItem->equipment->name : 'Perlengkapan Outdoor',
+                    'first_item_photo_url' => $firstItem?->equipment->primaryPhoto?->url(),
                     'down_payment' => $downPayment === null ? null : [
                         'amount' => (float) $downPayment->amount,
                         'status' => $downPayment->status->value,

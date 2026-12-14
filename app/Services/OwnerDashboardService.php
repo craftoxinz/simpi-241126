@@ -176,7 +176,7 @@ class OwnerDashboardService
             ],
             default => [
                 'key' => 'this_month',
-                'label' => $today->locale('id')->translatedFormat('F Y'),
+                'label' => $today->settings(['locale' => 'id'])->translatedFormat('F Y'),
                 'start' => $today->startOfMonth(),
                 'end' => $today->endOfMonth(),
             ],
@@ -206,7 +206,7 @@ class OwnerDashboardService
             $key = $month->format('Y-m');
             $buckets[$key] = [
                 'month_key' => $key,
-                'label' => $month->locale('id')->translatedFormat('M Y'),
+                'label' => $month->settings(['locale' => 'id'])->translatedFormat('M Y'),
                 'income' => 0.0,
                 'expense' => 0.0,
             ];

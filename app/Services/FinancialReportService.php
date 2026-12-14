@@ -37,7 +37,7 @@ class FinancialReportService
             return [
                 'start' => $start,
                 'end' => $end,
-                'label' => $start->locale('id')->translatedFormat('d M Y').' – '.$end->locale('id')->translatedFormat('d M Y'),
+                'label' => $start->settings(['locale' => 'id'])->translatedFormat('d M Y').' – '.$end->settings(['locale' => 'id'])->translatedFormat('d M Y'),
                 'period' => 'custom',
             ];
         }
@@ -46,7 +46,7 @@ class FinancialReportService
             'last_month' => [
                 'start' => $today->subMonthNoOverflow()->startOfMonth(),
                 'end' => $today->subMonthNoOverflow()->endOfMonth(),
-                'label' => $today->subMonthNoOverflow()->locale('id')->translatedFormat('F Y'),
+                'label' => $today->subMonthNoOverflow()->settings(['locale' => 'id'])->translatedFormat('F Y'),
                 'period' => 'last_month',
             ],
             'this_quarter' => [
@@ -64,7 +64,7 @@ class FinancialReportService
             default => [
                 'start' => $today->startOfMonth(),
                 'end' => $today->endOfMonth(),
-                'label' => $today->locale('id')->translatedFormat('F Y'),
+                'label' => $today->settings(['locale' => 'id'])->translatedFormat('F Y'),
                 'period' => 'this_month',
             ],
         };
@@ -153,7 +153,7 @@ class FinancialReportService
             'income_by_category' => $this->groupByCategory($incomeRecords, $totalIncome),
             'expense_by_category' => $this->groupByCategory($expenseRecords, $totalExpense),
             'timeline' => $this->buildTimeline($records, $useMonthlyTimeline),
-            'records' => $records->map(static fn (FinancialRecord $record): array => [
+            'records' => array_values($records->map(static fn (FinancialRecord $record): array => [
                 'id' => $record->id,
                 'transaction_date' => $record->transaction_date->toDateString(),
                 'type' => $record->type->value,
@@ -164,9 +164,9 @@ class FinancialReportService
                 'invoice_no' => $record->booking?->invoice_no,
                 'equipment_unit_code' => $record->equipmentUnit?->unit_code,
                 'description' => $record->description,
-                'created_by_name' => $record->createdBy?->name ?? 'Sistem',
+                'created_by_name' => $record->createdBy->name,
                 'amount' => (float) $record->amount,
-            ])->values()->all(),
+            ])->all()),
         ];
     }
 
@@ -178,7 +178,7 @@ class FinancialReportService
      */
     private function groupByCategory(Collection $records, float $grandTotal): array
     {
-        return $records
+        return array_values($records
             ->groupBy(static fn (FinancialRecord $r): string => $r->category->value)
             ->map(static function (Collection $items, string $categoryValue) use ($grandTotal): array {
                 $category = FinancialRecordCategory::from($categoryValue);
@@ -193,8 +193,7 @@ class FinancialReportService
                 ];
             })
             ->sortByDesc('total')
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -205,7 +204,7 @@ class FinancialReportService
      */
     private function buildTimeline(Collection $records, bool $monthly): array
     {
-        return $records
+        return array_values($records
             ->groupBy(static fn (FinancialRecord $r): string => $monthly
                 ? $r->transaction_date->format('Y-m')
                 : $r->transaction_date->toDateString())
@@ -221,8 +220,8 @@ class FinancialReportService
                 $sampleDate = $items->first()?->transaction_date;
                 $label = $sampleDate !== null
                     ? ($monthly
-                        ? $sampleDate->locale('id')->translatedFormat('F Y')
-                        : $sampleDate->locale('id')->translatedFormat('d M Y'))
+                        ? $sampleDate->toImmutable()->settings(['locale' => 'id'])->translatedFormat('F Y')
+                        : $sampleDate->toImmutable()->settings(['locale' => 'id'])->translatedFormat('d M Y'))
                     : $bucketKey;
 
                 return [
@@ -233,8 +232,7 @@ class FinancialReportService
                     'net' => $income - $expense,
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function parseDate(?string $value): ?CarbonImmutable

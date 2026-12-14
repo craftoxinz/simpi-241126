@@ -106,7 +106,7 @@ class FinancialRecordController extends Controller
                         'equipment_unit_id' => $record->equipment_unit_id,
                         'equipment_unit_code' => $record->equipmentUnit?->unit_code,
                         'equipment_name' => $record->equipmentUnit?->equipment?->name,
-                        'created_by_name' => $record->createdBy?->name ?? 'Sistem',
+                        'created_by_name' => $record->createdBy->name,
                     ]);
             },
             'summary' => fn (): array => $getAggregated()['summary'],
@@ -131,7 +131,7 @@ class FinancialRecordController extends Controller
                 ->get(['id', 'unit_code', 'equipment_id'])
                 ->map(static fn (EquipmentUnit $unit): array => [
                     'value' => (string) $unit->id,
-                    'label' => sprintf('%s — %s', $unit->unit_code, $unit->equipment?->name ?? 'Alat'),
+                    'label' => sprintf('%s — %s', $unit->unit_code, $unit->equipment->name),
                 ])
                 ->values()
                 ->all(),

@@ -72,10 +72,10 @@ class ReviewController extends Controller
                         'comment' => $review->comment,
                         'is_hidden' => $review->is_hidden,
                         'created_at' => $review->created_at?->toIso8601String(),
-                        'customer_name' => $review->user?->name ?? 'Penyewa',
-                        'equipment_name' => $review->equipment?->name ?? 'Alat',
-                        'equipment_slug' => $review->equipment?->slug,
-                        'invoice_no' => $review->bookingItem?->booking?->invoice_no,
+                        'customer_name' => $review->user->name,
+                        'equipment_name' => $review->equipment->name,
+                        'equipment_slug' => $review->equipment->slug,
+                        'invoice_no' => $review->bookingItem->booking->invoice_no,
                     ]);
             },
             'counts' => function (): array {

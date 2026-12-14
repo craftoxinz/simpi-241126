@@ -195,25 +195,18 @@ class FinancialRecordService
     /**
      * Create a manual financial record.
      *
-     * @param  array{
-     *     type: string,
-     *     category: string,
-     *     amount: float|int|string,
-     *     transaction_date: string,
-     *     description: string,
-     *     equipment_unit_id?: int|null,
-     * }  $data
+     * @param  array<string, mixed>  $data
      */
     public function createManual(User $actor, array $data): FinancialRecord
     {
-        $category = FinancialRecordCategory::from($data['category']);
+        $category = FinancialRecordCategory::from((string) $data['category']);
 
         return FinancialRecord::query()->create([
-            'type' => FinancialRecordType::from($data['type']),
+            'type' => FinancialRecordType::from((string) $data['type']),
             'category' => $category,
             'amount' => $data['amount'],
             'transaction_date' => $data['transaction_date'],
-            'description' => trim($data['description']),
+            'description' => trim((string) $data['description']),
             'booking_id' => null,
             'equipment_unit_id' => $category === FinancialRecordCategory::Maintenance
                 ? ($data['equipment_unit_id'] ?? null)
@@ -226,14 +219,7 @@ class FinancialRecordService
     /**
      * Update a manual financial record, blocking automatic booking-linked records.
      *
-     * @param  array{
-     *     type: string,
-     *     category: string,
-     *     amount: float|int|string,
-     *     transaction_date: string,
-     *     description: string,
-     *     equipment_unit_id?: int|null,
-     * }  $data
+     * @param  array<string, mixed>  $data
      */
     public function updateManual(FinancialRecord $record, array $data): FinancialRecord
     {
@@ -243,14 +229,14 @@ class FinancialRecordService
             'Catatan keuangan otomatis dari pesanan tidak dapat diubah.',
         );
 
-        $category = FinancialRecordCategory::from($data['category']);
+        $category = FinancialRecordCategory::from((string) $data['category']);
 
         $record->update([
-            'type' => FinancialRecordType::from($data['type']),
+            'type' => FinancialRecordType::from((string) $data['type']),
             'category' => $category,
             'amount' => $data['amount'],
             'transaction_date' => $data['transaction_date'],
-            'description' => trim($data['description']),
+            'description' => trim((string) $data['description']),
             'equipment_unit_id' => $category === FinancialRecordCategory::Maintenance
                 ? ($data['equipment_unit_id'] ?? null)
                 : null,
