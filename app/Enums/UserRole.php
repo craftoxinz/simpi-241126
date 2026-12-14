@@ -87,7 +87,7 @@ enum UserRole: string
             self::WarehouseStaff => route('staff.warehouse.dashboard', absolute: false),
             self::Cashier => route('staff.cashier.dashboard', absolute: false),
             self::OwnerManager => route('staff.owner.dashboard', absolute: false),
-            self::Customer => route('customer.dashboard', absolute: false),
+            self::Customer => route('catalog.index', absolute: false),
         };
     }
 }

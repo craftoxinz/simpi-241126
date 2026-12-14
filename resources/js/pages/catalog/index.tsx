@@ -9,6 +9,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { index as catalogIndex } from '@/actions/App/Http/Controllers/CatalogController';
+import {
+    CatalogBreadcrumb,
+    type CatalogBreadcrumbItem,
+} from '@/components/catalog/catalog-breadcrumb';
 import { CatalogEquipmentCard } from '@/components/catalog/catalog-equipment-card';
 import { DateRangePicker } from '@/components/catalog/date-range-picker';
 import type {
@@ -38,9 +42,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
+import { isPlainLeftClick } from '@/lib/scroll';
 import { cn } from '@/lib/utils';
+import { home } from '@/routes';
 
 interface CatalogIndexProps {
     equipment: PaginatedData<CatalogEquipmentCardItem>;
@@ -67,7 +72,12 @@ export default function CatalogIndex({
     dateError,
     today,
 }: CatalogIndexProps) {
-    const { setDates: setBagDates } = useRentalBag();
+    const {
+        startDate: bagStartDate,
+        endDate: bagEndDate,
+        setDates: setBagDates,
+        syncMetadata,
+    } = useRentalBag();
 
     const [search, setSearch] = useState(filters.search);
     const [startDate, setStartDate] = useState(filters.start_date);
@@ -82,6 +92,45 @@ export default function CatalogIndex({
         setStartDate(filters.start_date);
         setEndDate(filters.end_date);
     }, [filters.start_date, filters.end_date]);
+
+    useEffect(() => {
+        const hasSyncedDateRange =
+            rentalDurationDays !== null &&
+            Boolean(bagStartDate && bagEndDate) &&
+            filters.start_date === bagStartDate &&
+            filters.end_date === bagEndDate;
+        const hasNoDateRange =
+            !bagStartDate &&
+            !bagEndDate &&
+            !filters.start_date &&
+            !filters.end_date;
+
+        if (!hasSyncedDateRange && !hasNoDateRange) {
+            return;
+        }
+
+        const updates: Record<
+            number,
+            { pricePerDay: number; maxAvailable: number }
+        > = {};
+
+        for (const item of equipment.data) {
+            updates[item.id] = {
+                pricePerDay: item.price_per_day,
+                maxAvailable: item.available_units,
+            };
+        }
+
+        syncMetadata(updates);
+    }, [
+        bagEndDate,
+        bagStartDate,
+        equipment.data,
+        filters.end_date,
+        filters.start_date,
+        rentalDurationDays,
+        syncMetadata,
+    ]);
 
     function buildQuery(overrides: Partial<CatalogFilters>) {
         const merged: CatalogFilters = {
@@ -214,23 +263,47 @@ export default function CatalogIndex({
         filters.start_date !== '' ||
         filters.end_date !== '';
 
+    const activeCategory =
+        filters.category !== 'all'
+            ? categories.find((category) => category.slug === filters.category)
+            : undefined;
+
+    const breadcrumbItems: CatalogBreadcrumbItem[] = [
+        { label: 'Beranda', href: home() },
+        activeCategory
+            ? {
+                  label: 'Katalog',
+                  href: catalogIndex.url({
+                      query: buildQuery({ category: 'all' }),
+                  }),
+                  onClick: (event) => {
+                      if (!isPlainLeftClick(event)) {
+                          return;
+                      }
+
+                      event.preventDefault();
+                      applyFilters({ category: 'all' });
+                  },
+              }
+            : { label: 'Katalog' },
+        ...(activeCategory ? [{ label: activeCategory.name }] : []),
+    ];
+
     return (
         <>
             <Head title="Katalog Alat Outdoor" />
 
             <div className="mx-auto flex max-w-7xl flex-col gap-8 px-6 py-8 sm:py-10 lg:px-10">
-                <section className="flex flex-col gap-2">
-                    <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                        Katalog Perlengkapan
-                    </p>
-                    <h1 className="text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl">
-                        Semua Alat Sewa
-                    </h1>
-                    <p className="max-w-2xl text-sm text-muted-foreground">
-                        Pilih tanggal sewa untuk melihat ketersediaan unit
-                        secara real-time. Semua alat bersih, terawat, dan siap
-                        pakai.
-                    </p>
+                <section className="flex flex-col gap-3">
+                    <CatalogBreadcrumb items={breadcrumbItems} />
+                    <div className="flex flex-col gap-2">
+                        <h1 className="text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl">
+                            Semua Alat Sewa
+                        </h1>
+                        <p className="max-w-2xl text-sm text-muted-foreground">
+                            Pilih tanggal sewa untuk melihat ketersediaan unit.
+                        </p>
+                    </div>
                 </section>
 
                 <section
@@ -462,8 +535,6 @@ export default function CatalogIndex({
                         </div>
                     </div>
                 </section>
-
-                <Separator />
 
                 {equipment.data.length === 0 ? (
                     <Empty className="border border-border py-16">

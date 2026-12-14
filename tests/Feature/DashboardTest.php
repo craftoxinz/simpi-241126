@@ -13,7 +13,6 @@ test('guests are redirected to the login page from dashboards', function (string
     'warehouse dashboard' => 'staff.warehouse.dashboard',
     'cashier dashboard' => 'staff.cashier.dashboard',
     'owner dashboard' => 'staff.owner.dashboard',
-    'customer dashboard' => 'customer.dashboard',
 ]);
 
 test('unverified users are redirected to verification notice from dashboards', function (UserRole $role, string $routeName) {
@@ -27,7 +26,6 @@ test('unverified users are redirected to verification notice from dashboards', f
     'warehouse dashboard' => [UserRole::WarehouseStaff, 'staff.warehouse.dashboard'],
     'cashier dashboard' => [UserRole::Cashier, 'staff.cashier.dashboard'],
     'owner dashboard' => [UserRole::OwnerManager, 'staff.owner.dashboard'],
-    'customer dashboard' => [UserRole::Customer, 'customer.dashboard'],
 ]);
 
 test('authorized users can visit their respective dashboard with their role shared to Inertia', function (UserRole $role, string $routeName, string $component) {
@@ -45,10 +43,9 @@ test('authorized users can visit their respective dashboard with their role shar
     'warehouse staff visiting warehouse dashboard' => [UserRole::WarehouseStaff, 'staff.warehouse.dashboard', 'staff/dashboard/warehouse'],
     'cashier visiting cashier dashboard' => [UserRole::Cashier, 'staff.cashier.dashboard', 'staff/dashboard/cashier'],
     'owner manager visiting owner dashboard' => [UserRole::OwnerManager, 'staff.owner.dashboard', 'staff/dashboard/owner'],
-    'customer visiting customer dashboard' => [UserRole::Customer, 'customer.dashboard', 'customer/dashboard'],
 ]);
 
-test('super admin can visit all role dashboards', function (string $routeName, string $component) {
+test('super admin can visit all staff dashboards', function (string $routeName, string $component) {
     $admin = User::factory()->admin()->create();
 
     $response = $this->actingAs($admin)->get(route($routeName));
@@ -62,7 +59,6 @@ test('super admin can visit all role dashboards', function (string $routeName, s
     'warehouse dashboard' => ['staff.warehouse.dashboard', 'staff/dashboard/warehouse'],
     'cashier dashboard' => ['staff.cashier.dashboard', 'staff/dashboard/cashier'],
     'owner dashboard' => ['staff.owner.dashboard', 'staff/dashboard/owner'],
-    'customer dashboard' => ['customer.dashboard', 'customer/dashboard'],
 ]);
 
 test('users without the required role receive 403 on dashboards', function (UserRole $role, string $routeName) {
@@ -85,7 +81,4 @@ test('users without the required role receive 403 on dashboards', function (User
     'warehouse staff visiting owner dashboard' => [UserRole::WarehouseStaff, 'staff.owner.dashboard'],
     'cashier visiting owner dashboard' => [UserRole::Cashier, 'staff.owner.dashboard'],
     'customer visiting owner dashboard' => [UserRole::Customer, 'staff.owner.dashboard'],
-    'warehouse staff visiting customer dashboard' => [UserRole::WarehouseStaff, 'customer.dashboard'],
-    'cashier visiting customer dashboard' => [UserRole::Cashier, 'customer.dashboard'],
-    'owner manager visiting customer dashboard' => [UserRole::OwnerManager, 'customer.dashboard'],
 ]);

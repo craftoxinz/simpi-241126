@@ -29,6 +29,8 @@ use Illuminate\Support\Carbon;
  * @property-read Equipment $equipment
  * @property-read Collection<int, UnitEvent> $events
  * @property-read UnitEvent|null $latestEvent
+ * @property-read Collection<int, BookingCharge> $charges
+ * @property-read Collection<int, FinancialRecord> $financialRecords
  */
 #[Fillable([
     'equipment_id',
@@ -97,5 +99,25 @@ class EquipmentUnit extends Model
     public function latestEvent(): HasOne
     {
         return $this->hasOne(UnitEvent::class)->latestOfMany('id');
+    }
+
+    /**
+     * Get the damage compensation charges linked to this physical unit.
+     *
+     * @return HasMany<BookingCharge, $this>
+     */
+    public function charges(): HasMany
+    {
+        return $this->hasMany(BookingCharge::class);
+    }
+
+    /**
+     * Get the financial records linked to this physical unit.
+     *
+     * @return HasMany<FinancialRecord, $this>
+     */
+    public function financialRecords(): HasMany
+    {
+        return $this->hasMany(FinancialRecord::class);
     }
 }

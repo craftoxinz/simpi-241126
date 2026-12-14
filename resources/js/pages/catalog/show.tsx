@@ -1,26 +1,33 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
-    ArrowLeftIcon,
     ChevronDownIcon,
-    ChevronLeftIcon,
-    ChevronRightIcon,
+    IdCardIcon,
     MinusIcon,
     PlusIcon,
+    StarIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     index as catalogIndex,
     show as catalogShow,
 } from '@/actions/App/Http/Controllers/CatalogController';
+import { show as customerCheckoutShow } from '@/actions/App/Http/Controllers/Customer/CustomerCheckoutController';
+import { CatalogBreadcrumb } from '@/components/catalog/catalog-breadcrumb';
 import { CatalogEquipmentCard } from '@/components/catalog/catalog-equipment-card';
+import { CatalogPhotoGallery } from '@/components/catalog/catalog-photo-gallery';
 import { DateRangePicker } from '@/components/catalog/date-range-picker';
+import {
+    type LoginPromptIntent,
+    LoginRequiredDialog,
+} from '@/components/catalog/login-required-dialog';
 import type {
     CatalogEquipmentCardItem,
     CatalogEquipmentDetail,
 } from '@/components/catalog/types';
 import { useRentalBag } from '@/components/catalog/use-rental-bag';
-import ProgressiveImage from '@/components/progressive-image';
+import { StarRatingDisplay } from '@/components/reviews/star-rating';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Collapsible,
@@ -29,13 +36,28 @@ import {
 } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/components/ui/toast';
-import { formatRupiah } from '@/lib/format';
+import { formatDate, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { login } from '@/routes';
-import equipmentPlaceholder from '../../../images/equipment-placeholder.svg';
+import { home } from '@/routes';
+
+interface EquipmentReviewSummary {
+    average_rating: number | null;
+    total_reviews: number;
+    distribution: Array<{ star: number; count: number }>;
+}
+
+interface EquipmentReviewItem {
+    id: number;
+    customer_name: string;
+    rating: number;
+    comment: string | null;
+    created_at: string | null;
+}
 
 interface CatalogShowProps {
     equipment: CatalogEquipmentDetail;
+    reviewSummary: EquipmentReviewSummary;
+    reviews: EquipmentReviewItem[];
     relatedEquipment: CatalogEquipmentCardItem[];
     filters: {
         start_date: string;
@@ -48,6 +70,8 @@ interface CatalogShowProps {
 
 export default function CatalogShow({
     equipment,
+    reviewSummary,
+    reviews,
     relatedEquipment,
     filters,
     rentalDurationDays,
@@ -60,10 +84,10 @@ export default function CatalogShow({
         endDate: bagEndDate,
         setDates: setBagDates,
         addItem,
-        setOpen: setBagOpen,
+        setItemForDirectCheckout,
+        syncMetadata,
     } = useRentalBag();
 
-    const [activePhotoIndex, setActivePhotoIndex] = useState(0);
     const [quantity, setQuantity] = useState(1);
     const [startDate, setStartDate] = useState(filters.start_date);
     const [endDate, setEndDate] = useState(filters.end_date);
@@ -71,9 +95,10 @@ export default function CatalogShow({
     const [specsOpen, setSpecsOpen] = useState(false);
     const [policyOpen, setPolicyOpen] = useState(false);
     const [descriptionOpen, setDescriptionOpen] = useState(false);
+    const [loginPromptIntent, setLoginPromptIntent] =
+        useState<LoginPromptIntent | null>(null);
 
     useEffect(() => {
-        setActivePhotoIndex(0);
         setQuantity(1);
     }, [equipment.id]);
 
@@ -126,22 +151,53 @@ export default function CatalogShow({
         }
     }, [equipment.available_units, quantity]);
 
-    const galleryPhotos =
-        equipment.photos.length > 0
-            ? equipment.photos
-            : [
-                  {
-                      id: 0,
-                      url: equipmentPlaceholder,
-                      placeholder: null,
-                      alt: equipment.name,
-                      is_primary: true,
-                  },
-              ];
+    useEffect(() => {
+        const hasSyncedDateRange =
+            rentalDurationDays !== null &&
+            Boolean(bagStartDate && bagEndDate) &&
+            filters.start_date === bagStartDate &&
+            filters.end_date === bagEndDate;
+        const hasNoDateRange =
+            !bagStartDate &&
+            !bagEndDate &&
+            !filters.start_date &&
+            !filters.end_date;
 
-    const safePhotoIndex = Math.min(activePhotoIndex, galleryPhotos.length - 1);
-    const currentPhoto = galleryPhotos[safePhotoIndex];
-    const hasMultiplePhotos = galleryPhotos.length > 1;
+        if (!hasSyncedDateRange && !hasNoDateRange) {
+            return;
+        }
+
+        const updates: Record<
+            number,
+            { pricePerDay: number; maxAvailable: number }
+        > = {
+            [equipment.id]: {
+                pricePerDay: equipment.price_per_day,
+                maxAvailable: equipment.available_units,
+            },
+        };
+
+        for (const item of relatedEquipment) {
+            updates[item.id] = {
+                pricePerDay: item.price_per_day,
+                maxAvailable: item.available_units,
+            };
+        }
+
+        syncMetadata(updates);
+    }, [
+        bagEndDate,
+        bagStartDate,
+        equipment.available_units,
+        equipment.id,
+        equipment.price_per_day,
+        filters.end_date,
+        filters.start_date,
+        relatedEquipment,
+        rentalDurationDays,
+        syncMetadata,
+    ]);
+
     const isSoldOut = equipment.available_units <= 0;
     const maxQuantity = Math.max(1, equipment.available_units);
 
@@ -157,11 +213,14 @@ export default function CatalogShow({
         .map((line) => line.trim())
         .filter((line) => line !== '');
 
+    const trimmedDescription = equipment.description?.trim() ?? '';
+    const hasLongDescription = trimmedDescription.length > 180;
+
     const shortIntro =
-        equipment.description && equipment.description.trim() !== ''
-            ? equipment.description.trim().length > 180
-                ? `${equipment.description.trim().slice(0, 180).trimEnd()}…`
-                : equipment.description.trim()
+        trimmedDescription !== ''
+            ? hasLongDescription
+                ? `${trimmedDescription.slice(0, 180).trimEnd()}…`
+                : trimmedDescription
             : 'Perlengkapan outdoor berstandar ekspedisi dari Buver Adventure. Dicek, dibersihkan, dan siap pakai langsung untuk perjalanan Anda.';
 
     function reloadAvailability(nextStart: string, nextEnd: string) {
@@ -198,25 +257,16 @@ export default function CatalogShow({
         reloadAvailability('', '');
     }
 
-    function handlePrevPhoto() {
-        setActivePhotoIndex((prev) =>
-            prev === 0 ? galleryPhotos.length - 1 : prev - 1,
-        );
-    }
+    const currentEquipmentUrl = catalogShow.url(equipment.slug, {
+        query:
+            startDate && endDate
+                ? { start_date: startDate, end_date: endDate }
+                : undefined,
+    });
 
-    function handleNextPhoto() {
-        setActivePhotoIndex((prev) =>
-            prev === galleryPhotos.length - 1 ? 0 : prev + 1,
-        );
-    }
-
-    function handleAddToBag(openDrawerAfter: boolean) {
+    function handleAddToBag(directCheckout: boolean) {
         if (!auth.user) {
-            toast.add({
-                type: 'info',
-                title: 'Silakan masuk terlebih dahulu untuk menambahkan alat ke Tas Sewa.',
-            });
-            router.visit(login().url);
+            setLoginPromptIntent(directCheckout ? 'rent' : 'bag');
 
             return;
         }
@@ -224,7 +274,7 @@ export default function CatalogShow({
         if (auth.user.role !== 'customer') {
             toast.add({
                 type: 'warning',
-                title: 'Hanya akun penyewa yang dapat menambahkan alat ke Tas Sewa.',
+                title: 'Hanya akun penyewa yang dapat menyewa atau menambahkan alat ke Tas Sewa.',
             });
 
             return;
@@ -243,31 +293,41 @@ export default function CatalogShow({
             setBagDates(startDate, endDate);
         }
 
-        const result = addItem(
-            {
-                equipmentId: equipment.id,
-                slug: equipment.slug,
-                name: equipment.name,
-                categoryName: equipment.category.name,
-                capacity: equipment.capacity,
-                pricePerDay: equipment.price_per_day,
-                primaryPhotoUrl: equipment.photos[0]?.url ?? null,
-                maxAvailable: equipment.available_units,
-            },
-            quantity,
-        );
+        const itemPayload = {
+            equipmentId: equipment.id,
+            slug: equipment.slug,
+            name: equipment.name,
+            categoryName: equipment.category.name,
+            capacity: equipment.capacity,
+            pricePerDay: equipment.price_per_day,
+            primaryPhotoUrl: equipment.photos[0]?.url ?? null,
+            maxAvailable: equipment.available_units,
+        };
+
+        if (directCheckout) {
+            const result = setItemForDirectCheckout(itemPayload, quantity);
+
+            if (!result.added) {
+                toast.add({
+                    type: 'error',
+                    title: 'Gagal memproses alat untuk checkout.',
+                });
+
+                return;
+            }
+
+            router.visit(customerCheckoutShow());
+
+            return;
+        }
+
+        const result = addItem(itemPayload, quantity);
 
         if (!result.added) {
             toast.add({
                 type: 'error',
                 title: 'Gagal menambahkan alat ke tas sewa.',
             });
-
-            return;
-        }
-
-        if (openDrawerAfter) {
-            setBagOpen(true);
 
             return;
         }
@@ -280,113 +340,44 @@ export default function CatalogShow({
         });
     }
 
+    const dateQuery =
+        startDate && endDate
+            ? { start_date: startDate, end_date: endDate }
+            : undefined;
+
     return (
         <>
             <Head title={`${equipment.name} — Katalog`} />
 
             <div className="mx-auto flex max-w-7xl flex-col gap-10 px-6 py-8 sm:py-10 lg:px-10">
-                <div className="mx-auto flex w-full max-w-[980px] flex-col gap-6">
-                    <Link
-                        href={catalogIndex.url({
-                            query:
-                                startDate && endDate
-                                    ? {
-                                          start_date: startDate,
-                                          end_date: endDate,
-                                      }
-                                    : undefined,
-                        })}
-                        prefetch
-                        className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                        <ArrowLeftIcon aria-hidden="true" className="size-4" />
-                        <span>Kembali ke Katalog</span>
-                    </Link>
+                <div className="flex w-full flex-col gap-6">
+                    <CatalogBreadcrumb
+                        items={[
+                            { label: 'Beranda', href: home() },
+                            {
+                                label: 'Katalog',
+                                href: catalogIndex.url({ query: dateQuery }),
+                            },
+                            {
+                                label: equipment.category.name,
+                                href: catalogIndex.url({
+                                    query: {
+                                        category: equipment.category.slug,
+                                        ...dateQuery,
+                                    },
+                                }),
+                            },
+                            { label: equipment.name },
+                        ]}
+                    />
 
-                    <section className="grid grid-cols-1 gap-8 lg:grid-cols-[440px_minmax(0,1fr)] lg:items-start lg:gap-12">
-                        <div className="mx-auto flex w-full max-w-[440px] flex-col gap-3 lg:mx-0">
-                            <div className="relative aspect-4/5 w-full overflow-hidden rounded-xl bg-muted">
-                                <ProgressiveImage
-                                    src={currentPhoto.url}
-                                    placeholder={currentPhoto.placeholder}
-                                    alt={currentPhoto.alt}
-                                    containerClassName={cn(
-                                        isSoldOut && 'opacity-80',
-                                    )}
-                                />
-
-                                {isSoldOut && (
-                                    <span className="absolute top-4 left-4 inline-flex items-center rounded-full bg-neutral-900/85 px-3.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
-                                        Habis
-                                    </span>
-                                )}
-
-                                {hasMultiplePhotos && (
-                                    <>
-                                        <button
-                                            type="button"
-                                            aria-label="Foto sebelumnya"
-                                            onClick={handlePrevPhoto}
-                                            className="absolute top-1/2 left-3.5 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur-xs transition-transform hover:scale-105 hover:bg-background"
-                                        >
-                                            <ChevronLeftIcon className="size-4" />
-                                        </button>
-                                        <button
-                                            type="button"
-                                            aria-label="Foto berikutnya"
-                                            onClick={handleNextPhoto}
-                                            className="absolute top-1/2 right-3.5 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur-xs transition-transform hover:scale-105 hover:bg-background"
-                                        >
-                                            <ChevronRightIcon className="size-4" />
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-
-                            {hasMultiplePhotos && (
-                                <div
-                                    role="list"
-                                    aria-label="Galeri foto alat"
-                                    className="flex flex-row gap-2.5 overflow-x-auto py-0.5"
-                                >
-                                    {galleryPhotos.map((photo, index) => {
-                                        const isSelected =
-                                            index === safePhotoIndex;
-
-                                        return (
-                                            <button
-                                                key={photo.id}
-                                                type="button"
-                                                aria-label={`Lihat foto ${index + 1}`}
-                                                aria-current={
-                                                    isSelected
-                                                        ? 'true'
-                                                        : undefined
-                                                }
-                                                onClick={() =>
-                                                    setActivePhotoIndex(index)
-                                                }
-                                                className={cn(
-                                                    'size-16 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-muted transition-all',
-                                                    isSelected
-                                                        ? 'ring-2 ring-foreground ring-offset-2 ring-offset-background'
-                                                        : 'opacity-65 hover:opacity-100',
-                                                )}
-                                            >
-                                                <ProgressiveImage
-                                                    src={photo.url}
-                                                    placeholder={
-                                                        photo.placeholder
-                                                    }
-                                                    alt={photo.alt}
-                                                    loading="lazy"
-                                                />
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                        </div>
+                    <section className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] xl:gap-16">
+                        <CatalogPhotoGallery
+                            key={equipment.id}
+                            photos={equipment.photos}
+                            equipmentName={equipment.name}
+                            isSoldOut={isSoldOut}
+                        />
 
                         <div className="flex min-w-0 flex-col gap-6">
                             <div className="flex flex-col gap-2">
@@ -431,23 +422,52 @@ export default function CatalogShow({
                                     </div>
                                 </div>
 
-                                <div className="flex items-baseline gap-1.5">
-                                    <span className="text-xl font-semibold text-foreground tabular-nums">
-                                        {formatRupiah(equipment.price_per_day)}
-                                    </span>
-                                    <span className="text-sm text-muted-foreground">
-                                        / hari
-                                    </span>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-baseline gap-1.5">
+                                        <span className="text-xl font-semibold text-foreground tabular-nums">
+                                            {formatRupiah(
+                                                equipment.price_per_day,
+                                            )}
+                                        </span>
+                                        <span className="text-sm text-muted-foreground">
+                                            / hari
+                                        </span>
+                                    </div>
+
+                                    {reviewSummary.total_reviews > 0 &&
+                                        reviewSummary.average_rating !==
+                                            null && (
+                                            <a
+                                                href="#ulasan-penyewa"
+                                                className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                                            >
+                                                <StarIcon className="size-4 fill-amber-400 text-amber-400" />
+                                                <span className="font-semibold text-foreground tabular-nums">
+                                                    {reviewSummary.average_rating.toFixed(
+                                                        1,
+                                                    )}
+                                                </span>
+                                                <span className="tabular-nums">
+                                                    (
+                                                    {
+                                                        reviewSummary.total_reviews
+                                                    }{' '}
+                                                    ulasan)
+                                                </span>
+                                            </a>
+                                        )}
                                 </div>
 
-                                <p className="text-xs leading-relaxed text-muted-foreground">
-                                    DP 50% saat pemesanan · Pelunasan saat
-                                    pengembalian ·{' '}
-                                    <span className="font-medium text-foreground">
-                                        Wajib bawa KTP asli
-                                    </span>{' '}
-                                    saat pengambilan.
-                                </p>
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                    <Badge variant="secondary">DP 50%</Badge>
+                                    <Badge variant="secondary">
+                                        Lunas saat kembali
+                                    </Badge>
+                                    <Badge variant="secondary">
+                                        <IdCardIcon data-icon="inline-start" />
+                                        Wajib KTP asli
+                                    </Badge>
+                                </div>
                             </div>
 
                             <Separator />
@@ -588,7 +608,7 @@ export default function CatalogShow({
                                 </Button>
                             </div>
 
-                            <p className="text-sm leading-relaxed text-muted-foreground">
+                            <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                                 {shortIntro}
                             </p>
 
@@ -599,9 +619,7 @@ export default function CatalogShow({
                                     className="border-b border-border"
                                 >
                                     <CollapsibleTrigger className="flex w-full items-center justify-between py-4 text-left text-sm font-semibold text-foreground transition-colors hover:text-foreground/80">
-                                        <span>
-                                            Spesifikasi &amp; Kondisi Unit
-                                        </span>
+                                        <span>Spesifikasi Unit</span>
                                         <ChevronDownIcon
                                             className={cn(
                                                 'size-4 text-muted-foreground transition-transform duration-200',
@@ -611,7 +629,7 @@ export default function CatalogShow({
                                     </CollapsibleTrigger>
                                     <CollapsibleContent className="pb-4 text-sm text-muted-foreground">
                                         <div className="flex flex-col gap-3">
-                                            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                                            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
                                                 <div>
                                                     <dt className="text-muted-foreground">
                                                         Kategori
@@ -634,30 +652,13 @@ export default function CatalogShow({
                                                 </div>
                                                 <div>
                                                     <dt className="text-muted-foreground">
-                                                        Kondisi Armada
-                                                    </dt>
-                                                    <dd className="font-medium text-foreground">
-                                                        {
-                                                            equipment.condition_summary
-                                                        }
-                                                    </dd>
-                                                </div>
-                                                <div>
-                                                    <dt className="text-muted-foreground">
                                                         Total Unit Operasional
                                                     </dt>
                                                     <dd className="font-medium text-foreground tabular-nums">
                                                         {
                                                             equipment.operational_units
                                                         }{' '}
-                                                        unit (
-                                                        {equipment.good_units}{' '}
-                                                        baik
-                                                        {equipment.minor_damage_units >
-                                                        0
-                                                            ? `, ${equipment.minor_damage_units} rusak ringan`
-                                                            : ''}
-                                                        )
+                                                        unit
                                                     </dd>
                                                 </div>
                                             </dl>
@@ -759,9 +760,8 @@ export default function CatalogShow({
                                         />
                                     </CollapsibleTrigger>
                                     <CollapsibleContent className="pb-4 text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
-                                        {equipment.description &&
-                                        equipment.description.trim() !== ''
-                                            ? equipment.description
+                                        {trimmedDescription !== ''
+                                            ? trimmedDescription
                                             : 'Belum ada deskripsi tambahan untuk perlengkapan ini. Hubungi tim Buver Adventure jika Anda membutuhkan rekomendasi ukuran atau kapasitas yang sesuai.'}
                                     </CollapsibleContent>
                                 </Collapsible>
@@ -769,6 +769,145 @@ export default function CatalogShow({
                         </div>
                     </section>
                 </div>
+
+                <section
+                    id="ulasan-penyewa"
+                    aria-labelledby="reviews-heading"
+                    className="mt-6 flex flex-col gap-6 border-t border-border pt-10"
+                >
+                    <div className="flex flex-col gap-1">
+                        <h2
+                            id="reviews-heading"
+                            className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+                        >
+                            Ulasan Penyewa
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            Pengalaman penyewa yang pernah menyewa perlengkapan
+                            ini.
+                        </p>
+                    </div>
+
+                    {reviewSummary.total_reviews === 0 ? (
+                        <div className="rounded-xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">
+                            Belum ada ulasan untuk perlengkapan ini.
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
+                            <div className="flex flex-col gap-4 rounded-xl border border-border p-5">
+                                <div className="flex items-baseline gap-2">
+                                    <span className="text-4xl font-bold tracking-tight text-foreground tabular-nums">
+                                        {reviewSummary.average_rating?.toFixed(
+                                            1,
+                                        )}
+                                    </span>
+                                    <span className="text-sm text-muted-foreground">
+                                        / 5.0
+                                    </span>
+                                </div>
+
+                                <div className="flex flex-col gap-1">
+                                    <StarRatingDisplay
+                                        rating={
+                                            reviewSummary.average_rating ?? 0
+                                        }
+                                        size="sm"
+                                    />
+                                    <span className="text-xs text-muted-foreground tabular-nums">
+                                        Berdasarkan{' '}
+                                        {reviewSummary.total_reviews} ulasan
+                                    </span>
+                                </div>
+
+                                <div className="flex flex-col gap-1.5 pt-1">
+                                    {reviewSummary.distribution.map((row) => {
+                                        const pct =
+                                            reviewSummary.total_reviews > 0
+                                                ? Math.round(
+                                                      (row.count /
+                                                          reviewSummary.total_reviews) *
+                                                          100,
+                                                  )
+                                                : 0;
+
+                                        return (
+                                            <div
+                                                key={row.star}
+                                                className="flex items-center gap-2 text-xs"
+                                            >
+                                                <span className="w-4 text-right font-medium text-muted-foreground tabular-nums">
+                                                    {row.star}
+                                                </span>
+                                                <StarIcon className="size-3 shrink-0 fill-amber-400 text-amber-400" />
+                                                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                                                    <div
+                                                        className="h-full rounded-full bg-amber-400"
+                                                        style={{
+                                                            width: `${pct}%`,
+                                                        }}
+                                                    />
+                                                </div>
+                                                <span className="w-6 text-right text-muted-foreground tabular-nums">
+                                                    {row.count}
+                                                </span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col divide-y divide-border">
+                                {reviews.map((review) => {
+                                    const initial =
+                                        review.customer_name
+                                            .trim()
+                                            .charAt(0)
+                                            .toUpperCase() || 'P';
+
+                                    return (
+                                        <article
+                                            key={review.id}
+                                            className="flex flex-col gap-2 py-5 first:pt-0 last:pb-0"
+                                        >
+                                            <div className="flex items-center justify-between gap-3">
+                                                <div className="flex items-center gap-2.5">
+                                                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
+                                                        {initial}
+                                                    </span>
+                                                    <div className="flex flex-col">
+                                                        <span className="text-sm font-medium text-foreground">
+                                                            {
+                                                                review.customer_name
+                                                            }
+                                                        </span>
+                                                        <StarRatingDisplay
+                                                            rating={
+                                                                review.rating
+                                                            }
+                                                            size="xs"
+                                                        />
+                                                    </div>
+                                                </div>
+                                                {review.created_at && (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {formatDate(
+                                                            review.created_at,
+                                                        )}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {review.comment && (
+                                                <p className="text-sm leading-relaxed text-muted-foreground">
+                                                    {review.comment}
+                                                </p>
+                                            )}
+                                        </article>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+                </section>
 
                 {relatedEquipment.length > 0 && (
                     <section
@@ -819,6 +958,18 @@ export default function CatalogShow({
                     </section>
                 )}
             </div>
+
+            <LoginRequiredDialog
+                open={loginPromptIntent !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setLoginPromptIntent(null);
+                    }
+                }}
+                intent={loginPromptIntent ?? 'rent'}
+                equipmentName={equipment.name}
+                redirectTo={currentEquipmentUrl}
+            />
         </>
     );
 }

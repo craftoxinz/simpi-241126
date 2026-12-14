@@ -49,7 +49,9 @@ class CatalogEquipmentPresenter
                         EquipmentUnitStatus::Inactive->value,
                     ])
                     ->where('unit_condition', EquipmentUnitCondition::MinorDamage->value),
-            ]);
+                'visibleReviews as reviews_count',
+            ])
+            ->withAvg('visibleReviews as reviews_avg_rating', 'rating');
     }
 
     /**
@@ -77,6 +79,11 @@ class CatalogEquipmentPresenter
         $goodUnits = (int) ($equipment->getAttribute('good_units_count') ?? 0);
         $minorDamageUnits = (int) ($equipment->getAttribute('minor_damage_units_count') ?? 0);
         $resolvedAvailable = $availableUnits ?? $operationalUnits;
+        $reviewsCount = (int) ($equipment->getAttribute('reviews_count') ?? 0);
+        $rawAverageRating = $equipment->getAttribute('reviews_avg_rating');
+        $averageRating = $reviewsCount > 0 && $rawAverageRating !== null
+            ? round((float) $rawAverageRating, 1)
+            : null;
 
         return [
             'id' => $equipment->id,
@@ -96,6 +103,8 @@ class CatalogEquipmentPresenter
             'good_units' => $goodUnits,
             'minor_damage_units' => $minorDamageUnits,
             'condition_summary' => self::conditionSummary($operationalUnits, $goodUnits, $minorDamageUnits),
+            'reviews_count' => $reviewsCount,
+            'average_rating' => $averageRating,
         ];
     }
 

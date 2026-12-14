@@ -117,100 +117,84 @@ export function LandingFooter() {
     };
 
     return (
-        <footer className="mt-10 sm:mt-12 lg:mt-14">
-            <div className="relative overflow-hidden rounded-t-[28px] px-6 pt-14 pb-6 sm:px-10 sm:pt-16 lg:px-14">
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-32 rounded-t-[28px] border-x border-t border-border/80 [mask-image:linear-gradient(to_bottom,black_0%,transparent_100%)]"
-                />
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-1/2 h-44 w-2/3 max-w-xl -translate-x-1/2 bg-[radial-gradient(ellipse_at_top,color-mix(in_oklab,var(--foreground)_8%,transparent)_0%,transparent_72%)]"
-                />
+        <footer className="mt-10 border-t border-border pt-12 pb-6 sm:mt-12 sm:pt-14 lg:mt-14">
+            <div className="grid grid-cols-1 gap-12 md:grid-cols-12 md:gap-8">
+                <div className="flex flex-col gap-4 md:col-span-4 lg:col-span-5">
+                    <Link
+                        href={home()}
+                        onClick={handleScrollTop}
+                        className="inline-flex w-fit items-center"
+                    >
+                        <BrandLogo size="sm" />
+                    </Link>
 
-                <div className="relative grid grid-cols-1 gap-12 md:grid-cols-12 md:gap-8">
-                    <div className="flex flex-col gap-4 md:col-span-4 lg:col-span-5">
-                        <Link
-                            href={home()}
-                            onClick={handleScrollTop}
-                            className="inline-flex w-fit items-center"
-                        >
-                            <BrandLogo size="sm" />
-                        </Link>
-
-                        <p className="max-w-[270px] text-sm leading-relaxed text-muted-foreground">
-                            Sewa perlengkapan outdoor ultralight, bersih, dan
-                            siap pakai di Bandung. Melayani solo camper hingga
-                            ekspedisi grup sejak 2016.
-                        </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-8 lg:col-span-7">
-                        {FOOTER_COLUMNS.map((column) => (
-                            <div
-                                key={column.title}
-                                className="flex flex-col gap-4"
-                            >
-                                <h3 className="text-sm font-semibold text-foreground">
-                                    {column.title}
-                                </h3>
-
-                                <ul className="flex flex-col gap-3">
-                                    {column.items.map((item) => (
-                                        <li key={item.label}>
-                                            {item.type === 'route' ? (
-                                                <Link
-                                                    href={item.href}
-                                                    prefetch={item.prefetch}
-                                                    className="group inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                                                >
-                                                    <span>{item.label}</span>
-                                                    {item.withArrow && (
-                                                        <ArrowRightIcon
-                                                            aria-hidden="true"
-                                                            className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
-                                                        />
-                                                    )}
-                                                </Link>
-                                            ) : item.type === 'section' ? (
-                                                <a
-                                                    href={item.hash}
-                                                    onClick={(event) =>
-                                                        handleSectionClick(
-                                                            event,
-                                                            item.hash,
-                                                        )
-                                                    }
-                                                    className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                                                >
-                                                    {item.label}
-                                                </a>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setOpen(true)
-                                                    }
-                                                    className="cursor-pointer text-sm text-muted-foreground transition-colors hover:text-foreground"
-                                                >
-                                                    {item.label}
-                                                </button>
-                                            )}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                        ))}
-                    </div>
+                    <p className="max-w-[270px] text-sm leading-relaxed text-muted-foreground">
+                        Sewa perlengkapan outdoor ultralight, bersih, dan siap
+                        pakai di Bandung. Melayani solo camper hingga ekspedisi
+                        grup sejak 2016.
+                    </p>
                 </div>
 
-                <Separator className="relative mt-12 mb-7" />
+                <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-8 lg:col-span-7">
+                    {FOOTER_COLUMNS.map((column) => (
+                        <div key={column.title} className="flex flex-col gap-4">
+                            <h3 className="text-sm font-semibold text-foreground">
+                                {column.title}
+                            </h3>
 
-                <div className="relative flex flex-col gap-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:text-sm">
-                    <p>© 2026 Buver Adventure. Hak cipta dilindungi.</p>
-
-                    <p>Bandung — Kurdi, Antapani & Katapang</p>
+                            <ul className="flex flex-col gap-3">
+                                {column.items.map((item) => (
+                                    <li key={item.label}>
+                                        {item.type === 'route' ? (
+                                            <Link
+                                                href={item.href}
+                                                prefetch={item.prefetch}
+                                                className="group inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                                            >
+                                                <span>{item.label}</span>
+                                                {item.withArrow && (
+                                                    <ArrowRightIcon
+                                                        aria-hidden="true"
+                                                        className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                                                    />
+                                                )}
+                                            </Link>
+                                        ) : item.type === 'section' ? (
+                                            <a
+                                                href={item.hash}
+                                                onClick={(event) =>
+                                                    handleSectionClick(
+                                                        event,
+                                                        item.hash,
+                                                    )
+                                                }
+                                                className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                                            >
+                                                {item.label}
+                                            </a>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={() => setOpen(true)}
+                                                className="cursor-pointer text-sm text-muted-foreground transition-colors hover:text-foreground"
+                                            >
+                                                {item.label}
+                                            </button>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    ))}
                 </div>
+            </div>
+
+            <Separator className="mt-12 mb-7" />
+
+            <div className="flex flex-col gap-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:text-sm">
+                <p>© 2026 Buver Adventure. Hak cipta dilindungi.</p>
+
+                <p>Bandung — Kurdi, Antapani &amp; Katapang</p>
             </div>
         </footer>
     );

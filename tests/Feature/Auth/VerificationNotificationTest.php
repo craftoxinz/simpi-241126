@@ -28,7 +28,7 @@ test('does not send verification notification if email is verified', function ()
 
     $this->actingAs($user)
         ->post(route('verification.send'))
-        ->assertRedirect(route('customer.dashboard', absolute: false));
+        ->assertRedirect(route('catalog.index', absolute: false));
 
     Notification::assertNothingSent();
 });

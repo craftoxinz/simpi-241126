@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BookingPaymentStatus;
 use App\Enums\BookingStatus;
+use App\Enums\DownPaymentStatus;
 use Carbon\CarbonInterface;
 use Database\Factories\BookingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -40,7 +41,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property-read User|null $decidedBy
  * @property-read User|null $settledBy
  * @property-read Collection<int, BookingItem> $items
+ * @property-read BookingItem|null $firstItem
+ * @property-read int|null $items_count
+ * @property-read int|string|null $items_sum_quantity
  * @property-read DownPayment|null $downPayment
+ * @property-read Collateral|null $collateral
+ * @property-read Collection<int, BookingCharge> $charges
+ * @property-read Collection<int, FinancialRecord> $financialRecords
  * @property-read Collection<int, CancellationRequest> $cancellationRequests
  * @property-read Collection<int, UnitEvent> $unitEvents
  */
@@ -156,6 +163,16 @@ class Booking extends Model
     }
 
     /**
+     * Get the first equipment item reserved in this booking for list summaries.
+     *
+     * @return HasOne<BookingItem, $this>
+     */
+    public function firstItem(): HasOne
+    {
+        return $this->hasOne(BookingItem::class)->oldestOfMany('id');
+    }
+
+    /**
      * Get the down payment record associated with this booking.
      *
      * @return HasOne<DownPayment, $this>
@@ -163,6 +180,36 @@ class Booking extends Model
     public function downPayment(): HasOne
     {
         return $this->hasOne(DownPayment::class);
+    }
+
+    /**
+     * Get the collateral record (e.g. KTP) held for this booking.
+     *
+     * @return HasOne<Collateral, $this>
+     */
+    public function collateral(): HasOne
+    {
+        return $this->hasOne(Collateral::class);
+    }
+
+    /**
+     * Get the additional charges (late fees or damage compensations) recorded for this booking.
+     *
+     * @return HasMany<BookingCharge, $this>
+     */
+    public function charges(): HasMany
+    {
+        return $this->hasMany(BookingCharge::class);
+    }
+
+    /**
+     * Get the financial records associated with this booking.
+     *
+     * @return HasMany<FinancialRecord, $this>
+     */
+    public function financialRecords(): HasMany
+    {
+        return $this->hasMany(FinancialRecord::class);
     }
 
     /**
@@ -202,6 +249,18 @@ class Booking extends Model
     }
 
     /**
+     * Get the deadline timestamp until which the customer may self-cancel (BR-04).
+     */
+    public function selfCancelDeadline(): ?CarbonInterface
+    {
+        if ($this->created_at === null) {
+            return null;
+        }
+
+        return $this->created_at->copy()->addHours(self::SELF_CANCEL_WINDOW_HOURS);
+    }
+
+    /**
      * Determine whether the customer can self-cancel within the 6-hour window (BR-04).
      */
     public function canSelfCancel(?CarbonInterface $at = null): bool
@@ -210,13 +269,15 @@ class Booking extends Model
             return false;
         }
 
-        if ($this->created_at === null) {
+        $deadline = $this->selfCancelDeadline();
+
+        if ($deadline === null) {
             return false;
         }
 
         $now = $at ?? now();
 
-        return $now->lessThanOrEqualTo($this->created_at->copy()->addHours(self::SELF_CANCEL_WINDOW_HOURS));
+        return $now->lessThanOrEqualTo($deadline);
     }
 
     /**
@@ -229,5 +290,34 @@ class Booking extends Model
         }
 
         return ! $this->canSelfCancel($at);
+    }
+
+    /**
+     * Determine whether the customer can currently upload or replace a down payment proof.
+     */
+    public function canUploadDownPaymentProof(?CarbonInterface $at = null): bool
+    {
+        if ($this->status !== BookingStatus::Pending) {
+            return false;
+        }
+
+        $now = $at ?? now();
+
+        if ($this->expires_at->lessThanOrEqualTo($now)) {
+            return false;
+        }
+
+        $downPayment = $this->relationLoaded('downPayment')
+            ? $this->downPayment
+            : $this->downPayment()->first();
+
+        if (! $downPayment instanceof DownPayment) {
+            return false;
+        }
+
+        return in_array($downPayment->status, [
+            DownPaymentStatus::Unpaid,
+            DownPaymentStatus::PendingVerification,
+        ], true);
     }
 }

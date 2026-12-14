@@ -8,6 +8,7 @@ enum DownPaymentStatus: string
     case PendingVerification = 'pending_verification';
     case Confirmed = 'confirmed';
     case Refunded = 'refunded';
+    case Forfeited = 'forfeited';
 
     /**
      * Get the Indonesian display label for this down payment status.
@@ -19,6 +20,7 @@ enum DownPaymentStatus: string
             self::PendingVerification => 'Menunggu Verifikasi',
             self::Confirmed => 'Terkonfirmasi',
             self::Refunded => 'Dikembalikan',
+            self::Forfeited => 'Hangus',
         };
     }
 

@@ -1,24 +1,39 @@
 import type { InertiaLinkProps } from '@inertiajs/react';
 import {
     ArrowLeftRight,
+    BarChart3,
     Boxes,
+    ClipboardList,
     LayoutGrid,
+    MessageSquareText,
     Package,
     QrCode,
+    ScanLine,
+    Store,
     Tags,
     Users,
+    Wallet,
 } from 'lucide-react';
+import { index as catalogIndex } from '@/actions/App/Http/Controllers/CatalogController';
 import { home } from '@/routes';
 import { dashboard as adminDashboard } from '@/routes/admin';
 import { index as categoriesIndex } from '@/routes/categories';
-import { dashboard as customerDashboard } from '@/routes/customer';
 import { index as equipmentIndex } from '@/routes/equipment';
 import { index as equipmentUnitsIndex } from '@/routes/equipment-units';
 import { print as equipmentUnitsQrPrint } from '@/routes/equipment-units/qr';
 import { index as inventoryLogsIndex } from '@/routes/inventory-logs';
 import { index as staffIndex } from '@/routes/staff';
+import { index as staffBookingsIndex } from '@/routes/staff/bookings';
 import { dashboard as cashierDashboard } from '@/routes/staff/cashier';
+import { index as staffCustomersIndex } from '@/routes/staff/customers';
+import {
+    index as staffFinancesIndex,
+    report as staffFinancesReport,
+} from '@/routes/staff/finances';
 import { dashboard as ownerDashboard } from '@/routes/staff/owner';
+import { index as staffReviewsIndex } from '@/routes/staff/reviews';
+import { index as staffScannerIndex } from '@/routes/staff/scanner';
+import { edit as staffStoreSettingsEdit } from '@/routes/staff/store-settings';
 import { dashboard as warehouseDashboard } from '@/routes/staff/warehouse';
 import type { NavGroup, NavItem, UserRole } from '@/types';
 
@@ -30,12 +45,12 @@ const roleHomeRoutes: Record<
     warehouse_staff: warehouseDashboard(),
     cashier: cashierDashboard(),
     owner_manager: ownerDashboard(),
-    customer: customerDashboard(),
+    customer: catalogIndex(),
 };
 
 const navigationGroups: readonly NavGroup[] = [
     {
-        label: 'Menu Utama',
+        label: '',
         items: [
             {
                 title: 'Dasbor',
@@ -61,11 +76,34 @@ const navigationGroups: readonly NavGroup[] = [
                 icon: LayoutGrid,
                 roles: ['owner_manager'],
             },
+        ],
+    },
+    {
+        label: 'Operasional',
+        items: [
             {
-                title: 'Dasbor',
-                href: customerDashboard(),
-                icon: LayoutGrid,
-                roles: ['customer'],
+                title: 'Pesanan',
+                href: staffBookingsIndex(),
+                icon: ClipboardList,
+                roles: ['admin', 'owner_manager', 'cashier'],
+            },
+            {
+                title: 'Scan QR',
+                href: staffScannerIndex(),
+                icon: ScanLine,
+                roles: ['admin', 'owner_manager', 'cashier'],
+            },
+            {
+                title: 'Pelanggan',
+                href: staffCustomersIndex(),
+                icon: Users,
+                roles: ['admin', 'owner_manager', 'cashier'],
+            },
+            {
+                title: 'Ulasan',
+                href: staffReviewsIndex(),
+                icon: MessageSquareText,
+                roles: ['admin', 'owner_manager'],
             },
         ],
     },
@@ -105,12 +143,35 @@ const navigationGroups: readonly NavGroup[] = [
         ],
     },
     {
+        label: 'Keuangan',
+        items: [
+            {
+                title: 'Buku Kas',
+                href: staffFinancesIndex(),
+                icon: Wallet,
+                roles: ['admin', 'owner_manager'],
+            },
+            {
+                title: 'Laporan Keuangan',
+                href: staffFinancesReport(),
+                icon: BarChart3,
+                roles: ['admin', 'owner_manager'],
+            },
+        ],
+    },
+    {
         label: 'Kelola Akun',
         items: [
             {
                 title: 'Akun Staf',
                 href: staffIndex(),
                 icon: Users,
+                roles: ['admin', 'owner_manager'],
+            },
+            {
+                title: 'Pengaturan Toko',
+                href: staffStoreSettingsEdit(),
+                icon: Store,
                 roles: ['admin', 'owner_manager'],
             },
         ],

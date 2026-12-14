@@ -34,6 +34,8 @@ use Illuminate\Support\Carbon;
  * @property-read EquipmentPhoto|null $primaryPhoto
  * @property-read Collection<int, UnitEvent> $unitEvents
  * @property-read Collection<int, BookingItem> $bookingItems
+ * @property-read Collection<int, Review> $reviews
+ * @property-read Collection<int, Review> $visibleReviews
  */
 #[Table('equipment')]
 #[Fillable([
@@ -137,5 +139,25 @@ class Equipment extends Model
     public function bookingItems(): HasMany
     {
         return $this->hasMany(BookingItem::class);
+    }
+
+    /**
+     * Get all reviews submitted for this equipment model.
+     *
+     * @return HasMany<Review, $this>
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    /**
+     * Get publicly visible reviews for this equipment model (BR-16).
+     *
+     * @return HasMany<Review, $this>
+     */
+    public function visibleReviews(): HasMany
+    {
+        return $this->hasMany(Review::class)->where('is_hidden', false);
     }
 }

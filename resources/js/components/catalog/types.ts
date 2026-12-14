@@ -23,6 +23,8 @@ export interface CatalogEquipmentCardItem {
     good_units: number;
     minor_damage_units: number;
     condition_summary: string;
+    reviews_count: number;
+    average_rating: number | null;
 }
 
 export interface CatalogEquipmentPhoto {
@@ -52,6 +54,8 @@ export interface CatalogEquipmentDetail {
     good_units: number;
     minor_damage_units: number;
     condition_summary: string;
+    reviews_count: number;
+    average_rating: number | null;
 }
 
 export interface CatalogFilters {
@@ -77,6 +81,7 @@ export interface RentalBagItem {
 
 export interface RentalBagState {
     items: RentalBagItem[];
+    selectedIds: number[];
     startDate: string;
     endDate: string;
 }

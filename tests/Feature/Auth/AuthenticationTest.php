@@ -30,7 +30,7 @@ test('users are redirected to their role destination after authenticating', func
     'warehouse staff' => [UserRole::WarehouseStaff, 'staff.warehouse.dashboard'],
     'cashier' => [UserRole::Cashier, 'staff.cashier.dashboard'],
     'owner manager' => [UserRole::OwnerManager, 'staff.owner.dashboard'],
-    'customer' => [UserRole::Customer, 'customer.dashboard'],
+    'customer' => [UserRole::Customer, 'catalog.index'],
 ]);
 
 test('authenticated users visiting login are redirected to their role destination', function (UserRole $role, string $expectedRoute) {
@@ -44,7 +44,7 @@ test('authenticated users visiting login are redirected to their role destinatio
     'warehouse staff' => [UserRole::WarehouseStaff, 'staff.warehouse.dashboard'],
     'cashier' => [UserRole::Cashier, 'staff.cashier.dashboard'],
     'owner manager' => [UserRole::OwnerManager, 'staff.owner.dashboard'],
-    'customer' => [UserRole::Customer, 'customer.dashboard'],
+    'customer' => [UserRole::Customer, 'catalog.index'],
 ]);
 
 test('seeded accounts can authenticate and land on their respective dashboards', function (string $email, string $expectedRoute) {
@@ -64,7 +64,7 @@ test('seeded accounts can authenticate and land on their respective dashboards',
     'warehouse staff' => ['gudang@example.test', 'staff.warehouse.dashboard'],
     'cashier' => ['kasir@example.test', 'staff.cashier.dashboard'],
     'owner manager' => ['owner@example.test', 'staff.owner.dashboard'],
-    'customer' => ['penyewa@example.test', 'customer.dashboard'],
+    'customer' => ['penyewa@example.test', 'catalog.index'],
 ]);
 
 test('users with two factor enabled are redirected to two factor challenge', function () {
@@ -197,4 +197,86 @@ test('authenticated users whose account is deactivated are logged out on next re
     $response->assertSessionHasErrors([
         'email' => 'Akun Anda telah dinonaktifkan. Silakan hubungi administrator.',
     ]);
+});
+
+test('customer visiting login with a safe redirect query returns to that equipment page after login', function () {
+    $customer = User::factory()->create(['role' => UserRole::Customer]);
+    $target = '/katalog/tenda-dome?start_date=2026-12-20&end_date=2026-12-22';
+
+    $this->get(route('login', ['redirect' => $target]))
+        ->assertOk();
+
+    $response = $this->post(route('login.store'), [
+        'email' => $customer->email,
+        'password' => 'password',
+    ]);
+
+    $this->assertAuthenticatedAs($customer);
+    $response->assertRedirect($target);
+});
+
+test('login ignores unsafe or auth-loop redirect query targets', function (string $unsafeRedirect) {
+    $customer = User::factory()->create(['role' => UserRole::Customer]);
+
+    $this->get(route('login', ['redirect' => $unsafeRedirect]))
+        ->assertOk();
+
+    $response = $this->post(route('login.store'), [
+        'email' => $customer->email,
+        'password' => 'password',
+    ]);
+
+    $this->assertAuthenticatedAs($customer);
+    $response->assertRedirect(route('catalog.index', absolute: false));
+})->with([
+    'external url' => ['https://evil.test/phish'],
+    'protocol relative' => ['//evil.test/phish'],
+    'backslash path' => ['/\\evil.test'],
+    'login loop' => ['/login'],
+    'register loop' => ['/register?foo=1'],
+]);
+
+test('logging out clears inertia history and renders guest state on subsequent visits', function () {
+    $customer = User::factory()->create(['role' => UserRole::Customer]);
+
+    $logoutResponse = $this->actingAs($customer)->post(route('logout'));
+
+    $logoutResponse->assertRedirect(route('home'));
+    $this->assertGuest();
+
+    $landingPage = $this->get(route('home'))
+        ->assertOk()
+        ->inertiaPage();
+
+    expect($landingPage['clearHistory'])->toBeTrue()
+        ->and($landingPage['encryptHistory'])->toBeTrue()
+        ->and($landingPage['props']['auth']['user'])->toBeNull();
+
+    $catalogPage = $this->get(route('catalog.index'))
+        ->assertOk()
+        ->inertiaPage();
+
+    expect($catalogPage)->not->toHaveKey('clearHistory')
+        ->and($catalogPage['encryptHistory'])->toBeTrue()
+        ->and($catalogPage['props']['auth']['user'])->toBeNull();
+});
+
+test('logging in clears inertia history on the redirected destination', function () {
+    $customer = User::factory()->create(['role' => UserRole::Customer]);
+
+    $loginResponse = $this->post(route('login.store'), [
+        'email' => $customer->email,
+        'password' => 'password',
+    ]);
+
+    $loginResponse->assertRedirect(route('catalog.index', absolute: false));
+    $this->assertAuthenticatedAs($customer);
+
+    $catalogPage = $this->get(route('catalog.index'))
+        ->assertOk()
+        ->inertiaPage();
+
+    expect($catalogPage['clearHistory'])->toBeTrue()
+        ->and($catalogPage['encryptHistory'])->toBeTrue()
+        ->and($catalogPage['props']['auth']['user']['id'])->toBe($customer->id);
 });

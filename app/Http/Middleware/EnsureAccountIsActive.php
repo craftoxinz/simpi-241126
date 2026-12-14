@@ -6,6 +6,7 @@ use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureAccountIsActive
@@ -30,6 +31,8 @@ class EnsureAccountIsActive
             if ($request->expectsJson() && ! $request->header('X-Inertia')) {
                 return response()->json(['message' => $message], 403);
             }
+
+            Inertia::clearHistory();
 
             return to_route('login')->withErrors([
                 'email' => $message,

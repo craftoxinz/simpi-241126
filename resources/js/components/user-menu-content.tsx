@@ -21,6 +21,7 @@ export function UserMenuContent({ user }: Props) {
 
     const handleLogout = () => {
         cleanup();
+        router.cancelAll({ sync: false, async: false, prefetch: true });
         router.flushAll();
     };
 

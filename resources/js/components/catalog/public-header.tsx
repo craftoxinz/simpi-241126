@@ -1,9 +1,34 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { MenuIcon, ShoppingBagIcon } from 'lucide-react';
-import { type MouseEvent, useState, useSyncExternalStore } from 'react';
+import {
+    ChevronDownIcon,
+    LogOutIcon,
+    MenuIcon,
+    ReceiptTextIcon,
+    SettingsIcon,
+    ShoppingBagIcon,
+    UserRoundIcon,
+} from 'lucide-react';
+import {
+    type MouseEvent,
+    useEffect,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from 'react';
 import { index as catalogIndex } from '@/actions/App/Http/Controllers/CatalogController';
+import { index as customerBookingsIndex } from '@/actions/App/Http/Controllers/Customer/CustomerBookingController';
 import BrandLogo from '@/components/brand-logo';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuGroup,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
     NavigationMenu,
     NavigationMenuItem,
@@ -32,11 +57,13 @@ import {
     subscribeToLocationHash,
 } from '@/lib/scroll';
 import { cn } from '@/lib/utils';
-import { home, login } from '@/routes';
+import { home, login, logout, register } from '@/routes';
+import { edit as editProfile } from '@/routes/profile';
 import { useRentalBag } from './use-rental-bag';
 
-const SECTION_LINKS = [
-    { label: 'Tentang', hash: '#tentang' },
+const LEADING_SECTION_LINKS = [{ label: 'Tentang', hash: '#tentang' }] as const;
+
+const TRAILING_SECTION_LINKS = [
     { label: 'Cara Sewa', hash: '#cara-sewa' },
     { label: 'Kontak', hash: '#kontak' },
 ] as const;
@@ -47,6 +74,32 @@ export function PublicHeader() {
     const { totalUnits, setOpen } = useRentalBag();
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const dashboardHref = getHomeHref(auth.user?.role);
+    const isCustomer = auth.user?.role === 'customer';
+    const customerShortName = auth.user?.name.trim().split(/\s+/)[0] || 'Akun';
+    const homePrefetchTimerRef = useRef<number | null>(null);
+
+    const cancelHomePrefetch = (): void => {
+        if (homePrefetchTimerRef.current !== null) {
+            window.clearTimeout(homePrefetchTimerRef.current);
+            homePrefetchTimerRef.current = null;
+        }
+    };
+
+    const handleLogout = (): void => {
+        cancelHomePrefetch();
+        setMobileMenuOpen(false);
+        router.cancelAll({ sync: false, async: false, prefetch: true });
+        router.flushAll();
+        router.post(
+            logout().url,
+            {},
+            {
+                onFinish: () => {
+                    router.flushAll();
+                },
+            },
+        );
+    };
 
     const locationHash = useSyncExternalStore(
         subscribeToLocationHash,
@@ -58,7 +111,37 @@ export function PublicHeader() {
     const isHomePage = pathname === '/';
     const activeHash = isHomePage ? locationHash : '';
     const isHomeActive = isHomePage && activeHash === '';
-    const isCatalogActive = pathname.startsWith('/katalog');
+    const isCatalogPage = pathname.startsWith('/katalog');
+    const showStartRentalCta = !auth.user && !isCatalogPage;
+
+    const prefetchHome = (): void => {
+        if (isHomePage) {
+            return;
+        }
+
+        cancelHomePrefetch();
+        router.prefetch(home());
+    };
+
+    const scheduleHomePrefetch = (): void => {
+        if (isHomePage) {
+            return;
+        }
+
+        cancelHomePrefetch();
+        homePrefetchTimerRef.current = window.setTimeout(() => {
+            homePrefetchTimerRef.current = null;
+            router.prefetch(home());
+        }, 75);
+    };
+
+    useEffect(() => {
+        if (isHomePage) {
+            cancelHomePrefetch();
+        }
+
+        return cancelHomePrefetch;
+    }, [isHomePage]);
 
     const getNavLinkClassName = (isActive: boolean) =>
         cn(
@@ -115,21 +198,6 @@ export function PublicHeader() {
         runAfterMobileClose(scrollToTop);
     };
 
-    const handleCatalogClick = (event: MouseEvent<Element>) => {
-        if (pathname !== catalogIndex().url || window.location.search !== '') {
-            setMobileMenuOpen(false);
-
-            return;
-        }
-
-        if (!isPlainLeftClick(event)) {
-            return;
-        }
-
-        event.preventDefault();
-        runAfterMobileClose(scrollToTop);
-    };
-
     const handleSectionClick = (
         event: MouseEvent<Element>,
         hash: string,
@@ -153,8 +221,9 @@ export function PublicHeader() {
             return;
         }
 
+        cancelHomePrefetch();
         setMobileMenuOpen(false);
-        router.visit(home().url, {
+        router.visit(home(), {
             onSuccess: () => {
                 window.history.replaceState(
                     window.history.state,
@@ -177,6 +246,9 @@ export function PublicHeader() {
                 <NavigationMenuLink
                     href={isHomePage ? hash : `/${hash}`}
                     aria-current={isActive ? 'location' : undefined}
+                    onMouseEnter={scheduleHomePrefetch}
+                    onMouseLeave={cancelHomePrefetch}
+                    onFocus={prefetchHome}
                     onClick={(event) => handleSectionClick(event, hash)}
                     className={getNavLinkClassName(isActive)}
                 >
@@ -194,6 +266,8 @@ export function PublicHeader() {
                 key={hash}
                 href={isHomePage ? hash : `/${hash}`}
                 aria-current={isActive ? 'location' : undefined}
+                onTouchStart={prefetchHome}
+                onFocus={prefetchHome}
                 onClick={(event) => handleSectionClick(event, hash)}
                 className={getMobileLinkClassName(isActive)}
             >
@@ -203,10 +277,11 @@ export function PublicHeader() {
     };
 
     return (
-        <header className="sticky top-0 z-30 bg-background/85 backdrop-blur-md">
+        <header className="sticky top-0 z-30 bg-background/85 backdrop-blur-md print:hidden">
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-10">
                 <Link
                     href={home()}
+                    prefetch
                     onClick={handleHomeClick}
                     className="inline-flex w-fit items-center"
                 >
@@ -223,6 +298,7 @@ export function PublicHeader() {
                                 render={
                                     <Link
                                         href={home()}
+                                        prefetch
                                         onClick={handleHomeClick}
                                     />
                                 }
@@ -233,43 +309,24 @@ export function PublicHeader() {
                             </NavigationMenuLink>
                         </NavigationMenuItem>
 
-                        {renderSectionItem(
-                            SECTION_LINKS[0].label,
-                            SECTION_LINKS[0].hash,
+                        {LEADING_SECTION_LINKS.map((item) =>
+                            renderSectionItem(item.label, item.hash),
                         )}
 
-                        {isHomePage ? (
-                            renderSectionItem('Katalog', '#katalog')
-                        ) : (
-                            <NavigationMenuItem>
-                                <NavigationMenuLink
-                                    render={
-                                        <Link
-                                            href={catalogIndex()}
-                                            prefetch
-                                            onClick={handleCatalogClick}
-                                        />
-                                    }
-                                    aria-current={
-                                        isCatalogActive ? 'page' : undefined
-                                    }
-                                    className={getNavLinkClassName(
-                                        isCatalogActive,
-                                    )}
-                                >
-                                    Katalog
-                                </NavigationMenuLink>
-                            </NavigationMenuItem>
-                        )}
+                        <NavigationMenuItem>
+                            <NavigationMenuLink
+                                render={<Link href={catalogIndex()} prefetch />}
+                                aria-current={
+                                    isCatalogPage ? 'page' : undefined
+                                }
+                                className={getNavLinkClassName(isCatalogPage)}
+                            >
+                                Katalog
+                            </NavigationMenuLink>
+                        </NavigationMenuItem>
 
-                        {renderSectionItem(
-                            SECTION_LINKS[1].label,
-                            SECTION_LINKS[1].hash,
-                        )}
-
-                        {renderSectionItem(
-                            SECTION_LINKS[2].label,
-                            SECTION_LINKS[2].hash,
+                        {TRAILING_SECTION_LINKS.map((item) =>
+                            renderSectionItem(item.label, item.hash),
                         )}
                     </NavigationMenuList>
                 </NavigationMenu>
@@ -291,7 +348,75 @@ export function PublicHeader() {
                         )}
                     </Button>
 
-                    {auth.user ? (
+                    {auth.user && <NotificationBell />}
+
+                    {auth.user && isCustomer ? (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                render={
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        className="hidden gap-1.5 px-2.5 text-muted-foreground hover:text-foreground sm:inline-flex"
+                                        aria-label="Menu akun penyewa"
+                                    />
+                                }
+                            >
+                                <UserRoundIcon data-icon="inline-start" />
+                                <span className="max-w-28 truncate text-sm font-medium">
+                                    {customerShortName}
+                                </span>
+                                <ChevronDownIcon data-icon="inline-end" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuGroup>
+                                    <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
+                                        <span className="truncate text-sm font-semibold text-foreground">
+                                            {auth.user.name}
+                                        </span>
+                                        <span className="truncate text-xs text-muted-foreground">
+                                            {auth.user.email}
+                                        </span>
+                                    </DropdownMenuLabel>
+                                </DropdownMenuGroup>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuGroup>
+                                    <DropdownMenuItem
+                                        render={
+                                            <Link
+                                                href={customerBookingsIndex()}
+                                                prefetch
+                                            />
+                                        }
+                                    >
+                                        <ReceiptTextIcon />
+                                        Pesanan Saya
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        render={
+                                            <Link
+                                                href={editProfile()}
+                                                prefetch
+                                            />
+                                        }
+                                    >
+                                        <SettingsIcon />
+                                        Pengaturan Profil
+                                    </DropdownMenuItem>
+                                </DropdownMenuGroup>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuGroup>
+                                    <DropdownMenuItem
+                                        variant="destructive"
+                                        onClick={handleLogout}
+                                    >
+                                        <LogOutIcon />
+                                        Keluar
+                                    </DropdownMenuItem>
+                                </DropdownMenuGroup>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    ) : auth.user ? (
                         <Link
                             href={dashboardHref}
                             className={cn(
@@ -303,26 +428,37 @@ export function PublicHeader() {
                         </Link>
                     ) : (
                         <Link
+                            key={
+                                showStartRentalCta
+                                    ? 'login-ghost'
+                                    : 'login-primary'
+                            }
                             href={login()}
                             className={cn(
-                                buttonVariants({ variant: 'ghost' }),
-                                'hidden px-3 text-muted-foreground hover:text-foreground sm:inline-flex',
+                                showStartRentalCta
+                                    ? buttonVariants({ variant: 'ghost' })
+                                    : buttonVariants({ size: 'lg' }),
+                                showStartRentalCta
+                                    ? 'hidden px-3 text-muted-foreground hover:text-foreground sm:inline-flex'
+                                    : 'hidden rounded-xl px-4 text-xs font-semibold sm:inline-flex sm:px-5 sm:text-sm',
                             )}
                         >
                             Masuk
                         </Link>
                     )}
 
-                    <Link
-                        href={catalogIndex()}
-                        prefetch
-                        className={cn(
-                            buttonVariants({ size: 'lg' }),
-                            'hidden rounded-xl px-4 text-xs font-semibold sm:inline-flex sm:px-5 sm:text-sm',
-                        )}
-                    >
-                        Mulai Sewa
-                    </Link>
+                    {showStartRentalCta && (
+                        <Link
+                            href={register()}
+                            prefetch
+                            className={cn(
+                                buttonVariants({ size: 'lg' }),
+                                'hidden rounded-xl px-4 text-xs font-semibold sm:inline-flex sm:px-5 sm:text-sm',
+                            )}
+                        >
+                            Mulai Sewa
+                        </Link>
+                    )}
 
                     <Sheet
                         open={mobileMenuOpen}
@@ -347,6 +483,7 @@ export function PublicHeader() {
                                 <SheetTitle>
                                     <Link
                                         href={home()}
+                                        prefetch
                                         onClick={handleHomeClick}
                                         className="inline-flex w-fit items-center"
                                     >
@@ -366,6 +503,7 @@ export function PublicHeader() {
                             >
                                 <Link
                                     href={home()}
+                                    prefetch
                                     onClick={handleHomeClick}
                                     aria-current={
                                         isHomeActive ? 'page' : undefined
@@ -377,59 +515,98 @@ export function PublicHeader() {
                                     Beranda
                                 </Link>
 
-                                {renderMobileSectionItem(
-                                    SECTION_LINKS[0].label,
-                                    SECTION_LINKS[0].hash,
-                                )}
-
-                                {isHomePage ? (
+                                {LEADING_SECTION_LINKS.map((item) =>
                                     renderMobileSectionItem(
-                                        'Katalog',
-                                        '#katalog',
-                                    )
-                                ) : (
-                                    <Link
-                                        href={catalogIndex()}
-                                        prefetch
-                                        onClick={handleCatalogClick}
-                                        aria-current={
-                                            isCatalogActive ? 'page' : undefined
-                                        }
-                                        className={getMobileLinkClassName(
-                                            isCatalogActive,
-                                        )}
-                                    >
-                                        Katalog
-                                    </Link>
+                                        item.label,
+                                        item.hash,
+                                    ),
                                 )}
 
-                                {renderMobileSectionItem(
-                                    SECTION_LINKS[1].label,
-                                    SECTION_LINKS[1].hash,
+                                <Link
+                                    href={catalogIndex()}
+                                    prefetch
+                                    onClick={() => setMobileMenuOpen(false)}
+                                    aria-current={
+                                        isCatalogPage ? 'page' : undefined
+                                    }
+                                    className={getMobileLinkClassName(
+                                        isCatalogPage,
+                                    )}
+                                >
+                                    Katalog
+                                </Link>
+
+                                {TRAILING_SECTION_LINKS.map((item) =>
+                                    renderMobileSectionItem(
+                                        item.label,
+                                        item.hash,
+                                    ),
                                 )}
 
-                                {renderMobileSectionItem(
-                                    SECTION_LINKS[2].label,
-                                    SECTION_LINKS[2].hash,
+                                {auth.user && isCustomer && (
+                                    <>
+                                        <Separator className="my-2" />
+                                        <Link
+                                            href={customerBookingsIndex()}
+                                            prefetch
+                                            onClick={() =>
+                                                setMobileMenuOpen(false)
+                                            }
+                                            className={getMobileLinkClassName(
+                                                pathname.startsWith(
+                                                    '/penyewa/pesanan',
+                                                ),
+                                            )}
+                                        >
+                                            Pesanan Saya
+                                        </Link>
+                                        <Link
+                                            href={editProfile()}
+                                            prefetch
+                                            onClick={() =>
+                                                setMobileMenuOpen(false)
+                                            }
+                                            className={getMobileLinkClassName(
+                                                pathname.startsWith(
+                                                    '/settings',
+                                                ),
+                                            )}
+                                        >
+                                            Pengaturan Profil
+                                        </Link>
+                                    </>
                                 )}
                             </nav>
 
                             <Separator />
 
                             <SheetFooter className="gap-2.5 px-5 py-5">
-                                <Link
-                                    href={catalogIndex()}
-                                    prefetch
-                                    onClick={() => setMobileMenuOpen(false)}
-                                    className={cn(
-                                        buttonVariants({ size: 'lg' }),
-                                        'h-10 w-full rounded-xl font-semibold',
-                                    )}
-                                >
-                                    Mulai Sewa
-                                </Link>
+                                {showStartRentalCta && (
+                                    <Link
+                                        href={register()}
+                                        prefetch
+                                        onClick={() => setMobileMenuOpen(false)}
+                                        className={cn(
+                                            buttonVariants({ size: 'lg' }),
+                                            'h-10 w-full rounded-xl font-semibold',
+                                        )}
+                                    >
+                                        Mulai Sewa
+                                    </Link>
+                                )}
 
-                                {auth.user ? (
+                                {auth.user && isCustomer ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="lg"
+                                        onClick={handleLogout}
+                                        className="h-10 w-full rounded-xl font-medium"
+                                    >
+                                        <LogOutIcon data-icon="inline-start" />
+                                        Keluar
+                                    </Button>
+                                ) : auth.user ? (
                                     <Link
                                         href={dashboardHref}
                                         onClick={() => setMobileMenuOpen(false)}
@@ -445,14 +622,25 @@ export function PublicHeader() {
                                     </Link>
                                 ) : (
                                     <Link
+                                        key={
+                                            showStartRentalCta
+                                                ? 'mobile-login-outline'
+                                                : 'mobile-login-primary'
+                                        }
                                         href={login()}
                                         onClick={() => setMobileMenuOpen(false)}
                                         className={cn(
-                                            buttonVariants({
-                                                variant: 'outline',
-                                                size: 'lg',
-                                            }),
-                                            'h-10 w-full rounded-xl font-medium',
+                                            showStartRentalCta
+                                                ? buttonVariants({
+                                                      variant: 'outline',
+                                                      size: 'lg',
+                                                  })
+                                                : buttonVariants({
+                                                      size: 'lg',
+                                                  }),
+                                            showStartRentalCta
+                                                ? 'h-10 w-full rounded-xl font-medium'
+                                                : 'h-10 w-full rounded-xl font-semibold',
                                         )}
                                     >
                                         Masuk

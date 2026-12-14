@@ -1,5 +1,5 @@
 // Components
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, router } from '@inertiajs/react';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -7,6 +7,11 @@ import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
 export default function VerifyEmail({ status }: { status?: string }) {
+    const handleLogout = (): void => {
+        router.cancelAll({ sync: false, async: false, prefetch: true });
+        router.flushAll();
+    };
+
     return (
         <>
             <Head title="Verifikasi email" />
@@ -28,6 +33,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
 
                         <TextLink
                             href={logout()}
+                            onClick={handleLogout}
                             className="mx-auto block text-sm"
                         >
                             Keluar

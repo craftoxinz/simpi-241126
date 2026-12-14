@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Booking $booking
  * @property-read Equipment $equipment
  * @property-read Collection<int, UnitEvent> $unitEvents
+ * @property-read Review|null $review
  */
 #[Fillable([
     'booking_id',
@@ -75,5 +77,15 @@ class BookingItem extends Model
     public function unitEvents(): HasMany
     {
         return $this->hasMany(UnitEvent::class);
+    }
+
+    /**
+     * Get the single customer review submitted for this booking item, if any (BR-15).
+     *
+     * @return HasOne<Review, $this>
+     */
+    public function review(): HasOne
+    {
+        return $this->hasOne(Review::class);
     }
 }

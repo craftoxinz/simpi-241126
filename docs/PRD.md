@@ -411,14 +411,14 @@ Aturan bisnis adalah kebijakan usaha yang menentukan kapan dan bagaimana fungsi 
 
 ### 11.1 Booking dan Ketersediaan
 
-| ID    | Aturan                                                                                                                                                                           |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BR-01 | Alat terkunci saat booking dibuat, tanpa menunggu pembayaran. Satu alat tidak dapat dibooking dua kali pada rentang tanggal yang bentrok.                                        |
-| BR-02 | Alat yang terkunci dilepas dan kembali tersedia jika booking dibatalkan, ditolak, atau expired.                                                                                  |
-| BR-03 | Kasir (atau pemilik/manager) memiliki waktu 7 x 24 jam sejak booking dibuat untuk menerima atau menolak booking. Booking yang belum diproses dalam waktu itu berstatus expired.  |
-| BR-04 | Penyewa dapat membatalkan booking sendiri dalam 6 jam sejak booking dibuat. Setelah itu penyewa hanya dapat mengajukan pembatalan, yang diputuskan kasir (atau pemilik/manager). |
-| BR-05 | Penyewa wajib memiliki akun dan login untuk membuat booking. Katalog dapat dilihat tanpa login.                                                                                  |
-| BR-06 | Serah terima hanya dapat dilakukan untuk booking berstatus accepted dan setelah KTP jaminan diterima.                                                                            |
+| ID    | Aturan                                                                                                                                                                                                                                                                                                           |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BR-01 | Alat terkunci saat booking dibuat, tanpa menunggu pembayaran. Satu alat tidak dapat dibooking dua kali pada rentang tanggal yang bentrok.                                                                                                                                                                        |
+| BR-02 | Alat yang terkunci dilepas dan kembali tersedia jika booking dibatalkan, ditolak, atau expired.                                                                                                                                                                                                                  |
+| BR-03 | Kasir (atau pemilik/manager) memiliki waktu paling lama 7 x 24 jam sejak booking dibuat, namun tidak melewati akhir hari tanggal mulai sewa (`min(created_at + 7 x 24 jam, akhir hari start_date)`), untuk menerima atau menolak booking. Booking yang belum diproses melewati batas tersebut berstatus expired. |
+| BR-04 | Penyewa dapat membatalkan booking sendiri dalam 6 jam sejak booking dibuat. Setelah itu penyewa hanya dapat mengajukan pembatalan, yang diputuskan kasir (atau pemilik/manager).                                                                                                                                 |
+| BR-05 | Penyewa wajib memiliki akun dan login untuk membuat booking. Katalog dapat dilihat tanpa login.                                                                                                                                                                                                                  |
+| BR-06 | Serah terima hanya dapat dilakukan untuk booking berstatus accepted dan setelah KTP jaminan diterima.                                                                                                                                                                                                            |
 
 ### 11.2 Pembayaran dan Keuangan
 

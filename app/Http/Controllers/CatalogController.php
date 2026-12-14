@@ -6,6 +6,7 @@ use App\Enums\EquipmentUnitCondition;
 use App\Enums\EquipmentUnitStatus;
 use App\Models\Category;
 use App\Models\Equipment;
+use App\Models\Review;
 use App\Services\EquipmentAvailabilityService;
 use App\Support\CatalogEquipmentPresenter;
 use Carbon\CarbonImmutable;
@@ -197,7 +198,9 @@ class CatalogController extends Controller
                     EquipmentUnitStatus::Inactive->value,
                 ])
                 ->where('unit_condition', EquipmentUnitCondition::MinorDamage->value),
+            'visibleReviews as reviews_count',
         ]);
+        $equipment->loadAvg('visibleReviews as reviews_avg_rating', 'rating');
 
         $rawStartDate = trim((string) $request->string('start_date'));
         $rawEndDate = trim((string) $request->string('end_date'));
@@ -241,8 +244,57 @@ class CatalogController extends Controller
             ->values()
             ->all();
 
+        $totalReviews = (int) ($equipment->getAttribute('reviews_count') ?? 0);
+        $rawAvgRating = $equipment->getAttribute('reviews_avg_rating');
+        $averageRating = $totalReviews > 0 && $rawAvgRating !== null
+            ? round((float) $rawAvgRating, 1)
+            : null;
+
+        $ratingCounts = Review::query()
+            ->visible()
+            ->where('equipment_id', $equipment->id)
+            ->toBase()
+            ->select('rating')
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('rating')
+            ->pluck('total', 'rating')
+            ->map(static fn (mixed $count): int => (int) $count)
+            ->all();
+
+        $distribution = [];
+        for ($star = 5; $star >= 1; $star--) {
+            $distribution[] = [
+                'star' => $star,
+                'count' => $ratingCounts[$star] ?? 0,
+            ];
+        }
+
+        $reviews = Review::query()
+            ->visible()
+            ->where('equipment_id', $equipment->id)
+            ->with('user:id,name')
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(12)
+            ->get()
+            ->map(static fn (Review $review): array => [
+                'id' => $review->id,
+                'customer_name' => $review->user->name,
+                'rating' => $review->rating,
+                'comment' => $review->comment,
+                'created_at' => $review->created_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('catalog/show', [
             'equipment' => CatalogEquipmentPresenter::detail($equipment, $availableUnits),
+            'reviewSummary' => [
+                'average_rating' => $averageRating,
+                'total_reviews' => $totalReviews,
+                'distribution' => $distribution,
+            ],
+            'reviews' => $reviews,
             'relatedEquipment' => $relatedEquipment,
             'filters' => [
                 'start_date' => $rawStartDate,

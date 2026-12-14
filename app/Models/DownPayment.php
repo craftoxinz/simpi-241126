@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -87,14 +86,32 @@ class DownPayment extends Model
     }
 
     /**
-     * Resolve the public storage URL for the uploaded payment proof, if present.
+     * Resolve the authorized route URL for the uploaded payment proof, if present.
      */
-    public function proofUrl(): ?string
+    public function proofUrl(?Booking $booking = null): ?string
     {
         if (! is_string($this->proof_path) || $this->proof_path === '') {
             return null;
         }
 
-        return Storage::disk('public')->url($this->proof_path);
+        $targetBooking = $booking ?? ($this->relationLoaded('booking') ? $this->booking : null);
+
+        if (! $targetBooking instanceof Booking) {
+            return null;
+        }
+
+        return route('bookings.down-payment-proof', $targetBooking);
+    }
+
+    /**
+     * Determine whether the uploaded payment proof is a PDF document.
+     */
+    public function isPdfProof(): bool
+    {
+        if (! is_string($this->proof_path) || $this->proof_path === '') {
+            return false;
+        }
+
+        return str_ends_with(strtolower($this->proof_path), '.pdf');
     }
 }

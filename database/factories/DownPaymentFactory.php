@@ -68,4 +68,19 @@ class DownPaymentFactory extends Factory
             'refunded_at' => now(),
         ]);
     }
+
+    /**
+     * Mark the down payment as forfeited.
+     */
+    public function forfeited(?User $staff = null): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'status' => DownPaymentStatus::Forfeited,
+            'proof_path' => 'down-payment-proofs/proof-'.fake()->uuid().'.jpg',
+            'proof_uploaded_at' => now()->subHours(2),
+            'confirmed_by' => $staff instanceof User ? $staff->id : User::factory()->cashier(),
+            'confirmed_at' => now()->subHour(),
+            'refunded_at' => null,
+        ]);
+    }
 }

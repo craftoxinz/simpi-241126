@@ -4,6 +4,7 @@ namespace App\Http\Responses;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -25,6 +26,8 @@ class LoginResponse implements LoginResponseContract
         $home = $user instanceof User
             ? $user->role->homeRoute()
             : route('home', absolute: false);
+
+        Inertia::clearHistory();
 
         return redirect()->intended($home);
     }

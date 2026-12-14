@@ -1,16 +1,27 @@
 <?php
 
+use App\Enums\BookingChargeType;
 use App\Enums\BookingPaymentStatus;
 use App\Enums\BookingStatus;
 use App\Enums\CancellationRequestStatus;
+use App\Enums\CollateralStatus;
+use App\Enums\CollateralType;
 use App\Enums\DownPaymentStatus;
+use App\Enums\FinancialRecordCategory;
+use App\Enums\FinancialRecordType;
+use App\Enums\UserRole;
 use App\Models\Booking;
+use App\Models\BookingCharge;
 use App\Models\BookingItem;
 use App\Models\CancellationRequest;
+use App\Models\Collateral;
 use App\Models\DownPayment;
 use App\Models\Equipment;
+use App\Models\EquipmentUnit;
+use App\Models\FinancialRecord;
 use App\Models\User;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Gate;
 
 test('booking persists relationships, enum casts, and hotel-style rental duration', function () {
     $customer = User::factory()->create();
@@ -109,4 +120,109 @@ test('booking enforces the 6-hour self-cancellation boundary and locking scope',
         $active->id,
         $cancelRequested->id,
     ])->not->toContain($returned->id, $cancelled->id, $rejected->id, $expired->id);
+});
+
+test('down payment supports forfeited status and exposes Hangus label on customer bookings index', function () {
+    $customer = User::factory()->create();
+    $cashier = User::factory()->cashier()->create();
+    $equipment = Equipment::factory()->create(['price_per_day' => 50000]);
+
+    $booking = Booking::factory()->for($customer)->cancelled()->create([
+        'total_price' => 100000,
+    ]);
+
+    BookingItem::factory()->for($booking)->for($equipment)->create([
+        'quantity' => 1,
+        'price_per_day' => 50000,
+    ]);
+
+    $downPayment = DownPayment::factory()->for($booking)->forfeited($cashier)->create([
+        'amount' => 50000,
+    ]);
+
+    expect($downPayment->fresh()?->status)->toBe(DownPaymentStatus::Forfeited)
+        ->and(DownPaymentStatus::Forfeited->label())->toBe('Hangus');
+
+    $response = $this->actingAs($customer)->get(route('customer.bookings.index'));
+
+    $response->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('customer/bookings/index')
+            ->where('bookings.data.0.invoice_no', $booking->invoice_no)
+            ->where('bookings.data.0.down_payment.status', DownPaymentStatus::Forfeited->value)
+            ->where('bookings.data.0.down_payment.status_label', 'Hangus')
+        );
+});
+
+test('booking persists collateral, charges, and financial records with enum casts and unique collateral constraint', function () {
+    $cashier = User::factory()->cashier()->create();
+    $booking = Booking::factory()->returned()->create();
+    $unit = EquipmentUnit::factory()->create();
+
+    $collateral = Collateral::factory()->for($booking)->returned($cashier)->create([
+        'received_by' => $cashier->id,
+    ]);
+
+    $financialRecord = FinancialRecord::factory()->create([
+        'type' => FinancialRecordType::Income,
+        'category' => FinancialRecordCategory::DamageCompensation,
+        'amount' => 75000,
+        'booking_id' => $booking->id,
+        'equipment_unit_id' => $unit->id,
+        'is_automatic' => true,
+        'created_by' => $cashier->id,
+    ]);
+
+    $charge = BookingCharge::factory()
+        ->for($booking)
+        ->damageCompensation()
+        ->paid($financialRecord)
+        ->create([
+            'amount' => 75000,
+            'equipment_unit_id' => $unit->id,
+            'created_by' => $cashier->id,
+        ]);
+
+    $loaded = Booking::query()
+        ->with(['collateral.receivedBy', 'collateral.returnedBy', 'charges.equipmentUnit', 'charges.financialRecord', 'financialRecords'])
+        ->findOrFail($booking->id);
+
+    expect($loaded->collateral?->is($collateral))->toBeTrue()
+        ->and($loaded->collateral?->type)->toBe(CollateralType::Ktp)
+        ->and($loaded->collateral?->status)->toBe(CollateralStatus::Returned)
+        ->and($loaded->collateral?->receivedBy->is($cashier))->toBeTrue()
+        ->and($loaded->collateral?->returnedBy?->is($cashier))->toBeTrue()
+        ->and($loaded->charges)->toHaveCount(1)
+        ->and($loaded->charges->first()?->is($charge))->toBeTrue()
+        ->and($loaded->charges->first()?->type)->toBe(BookingChargeType::DamageCompensation)
+        ->and($loaded->charges->first()?->isPaid())->toBeTrue()
+        ->and($loaded->charges->first()?->equipmentUnit?->is($unit))->toBeTrue()
+        ->and($loaded->charges->first()?->financialRecord?->is($financialRecord))->toBeTrue()
+        ->and($loaded->financialRecords)->toHaveCount(1)
+        ->and($loaded->financialRecords->first()?->type)->toBe(FinancialRecordType::Income)
+        ->and($loaded->financialRecords->first()?->category)->toBe(FinancialRecordCategory::DamageCompensation)
+        ->and($unit->charges()->count())->toBe(1)
+        ->and($unit->financialRecords()->count())->toBe(1);
+
+    expect(fn () => Collateral::factory()->for($booking)->create())
+        ->toThrow(QueryException::class);
+});
+
+test('booking policy grants staff management only to admin, owner manager, and cashier', function () {
+    $booking = Booking::factory()->create();
+
+    foreach ([UserRole::Admin, UserRole::OwnerManager, UserRole::Cashier] as $allowedRole) {
+        $staff = User::factory()->create(['role' => $allowedRole]);
+
+        expect(Gate::forUser($staff)->allows('viewAny', Booking::class))->toBeTrue()
+            ->and(Gate::forUser($staff)->allows('view', $booking))->toBeTrue()
+            ->and(Gate::forUser($staff)->allows('manage', $booking))->toBeTrue();
+    }
+
+    foreach ([UserRole::WarehouseStaff, UserRole::Customer] as $deniedRole) {
+        $user = User::factory()->create(['role' => $deniedRole]);
+
+        expect(Gate::forUser($user)->allows('viewAny', Booking::class))->toBeFalse()
+            ->and(Gate::forUser($user)->allows('manage', $booking))->toBeFalse();
+    }
 });

@@ -7,6 +7,7 @@ const STORAGE_KEY_PREFIX = 'buver_rental_bag_v2_u';
 
 const EMPTY_STATE: RentalBagState = {
     items: [],
+    selectedIds: [],
     startDate: '',
     endDate: '',
 };
@@ -67,9 +68,21 @@ function loadFromStorage(ownerId: number | null): RentalBagState {
                       item.quantity > 0,
               )
             : [];
+        const validItemIds = new Set(items.map((item) => item.equipmentId));
+        const selectedIds = Array.isArray(parsed.selectedIds)
+            ? Array.from(
+                  new Set(
+                      parsed.selectedIds.filter(
+                          (id): id is number =>
+                              typeof id === 'number' && validItemIds.has(id),
+                      ),
+                  ),
+              )
+            : [];
 
         return {
             items,
+            selectedIds,
             startDate:
                 typeof parsed.startDate === 'string' ? parsed.startDate : '',
             endDate: typeof parsed.endDate === 'string' ? parsed.endDate : '',
@@ -307,6 +320,55 @@ export function addRentalBagItem(
     return { added: true, clamped, nextQuantity };
 }
 
+export function setRentalBagItemForDirectCheckout(
+    item: Omit<RentalBagItem, 'quantity'>,
+    quantity: number,
+): { added: boolean; clamped: boolean; nextQuantity: number } {
+    if (storeState.ownerId === null) {
+        return { added: false, clamped: false, nextQuantity: 0 };
+    }
+
+    const safeMax = Math.max(0, item.maxAvailable);
+
+    if (safeMax === 0 || quantity <= 0) {
+        return { added: false, clamped: false, nextQuantity: 0 };
+    }
+
+    const clamped = quantity > safeMax;
+    const nextQuantity = Math.min(quantity, safeMax);
+
+    updateBag((current) => {
+        const existingIndex = current.items.findIndex(
+            (entry) => entry.equipmentId === item.equipmentId,
+        );
+
+        const nextItems = [...current.items];
+
+        if (existingIndex === -1) {
+            nextItems.push({
+                ...item,
+                maxAvailable: safeMax,
+                quantity: nextQuantity,
+            });
+        } else {
+            nextItems[existingIndex] = {
+                ...current.items[existingIndex],
+                ...item,
+                maxAvailable: safeMax,
+                quantity: nextQuantity,
+            };
+        }
+
+        return {
+            ...current,
+            items: nextItems,
+            selectedIds: [item.equipmentId],
+        };
+    });
+
+    return { added: true, clamped, nextQuantity };
+}
+
 export function updateRentalBagItemQuantity(
     equipmentId: number,
     quantity: number,
@@ -317,6 +379,9 @@ export function updateRentalBagItemQuantity(
                 ...current,
                 items: current.items.filter(
                     (entry) => entry.equipmentId !== equipmentId,
+                ),
+                selectedIds: current.selectedIds.filter(
+                    (id) => id !== equipmentId,
                 ),
             };
         }
@@ -345,13 +410,122 @@ export function removeRentalBagItem(equipmentId: number): void {
         items: current.items.filter(
             (entry) => entry.equipmentId !== equipmentId,
         ),
+        selectedIds: current.selectedIds.filter((id) => id !== equipmentId),
     }));
+}
+
+export function removeRentalBagItems(equipmentIds: number[]): void {
+    if (equipmentIds.length === 0) {
+        return;
+    }
+
+    const idSet = new Set(equipmentIds);
+
+    updateBag((current) => ({
+        ...current,
+        items: current.items.filter((entry) => !idSet.has(entry.equipmentId)),
+        selectedIds: current.selectedIds.filter((id) => !idSet.has(id)),
+    }));
+}
+
+export function toggleRentalBagItemSelection(equipmentId: number): void {
+    updateBag((current) => {
+        const exists = current.items.some(
+            (entry) => entry.equipmentId === equipmentId,
+        );
+
+        if (!exists) {
+            return current;
+        }
+
+        const isSelected = current.selectedIds.includes(equipmentId);
+
+        return {
+            ...current,
+            selectedIds: isSelected
+                ? current.selectedIds.filter((id) => id !== equipmentId)
+                : [...current.selectedIds, equipmentId],
+        };
+    });
+}
+
+export function toggleSelectAllRentalBagItems(): void {
+    updateBag((current) => {
+        if (current.items.length === 0) {
+            return current;
+        }
+
+        const allItemIds = current.items.map((item) => item.equipmentId);
+        const allSelected = allItemIds.every((id) =>
+            current.selectedIds.includes(id),
+        );
+
+        return {
+            ...current,
+            selectedIds: allSelected ? [] : allItemIds,
+        };
+    });
+}
+
+export function setRentalBagSelectedIds(equipmentIds: number[]): void {
+    updateBag((current) => {
+        const validIds = new Set(current.items.map((item) => item.equipmentId));
+        const nextSelectedIds = Array.from(
+            new Set(equipmentIds.filter((id) => validIds.has(id))),
+        );
+
+        return {
+            ...current,
+            selectedIds: nextSelectedIds,
+        };
+    });
+}
+
+export function syncRentalBagMetadata(
+    updates: Record<number, { pricePerDay: number; maxAvailable: number }>,
+): void {
+    updateBag((current) => {
+        let changed = false;
+
+        const nextItems = current.items.map((entry) => {
+            const update = updates[entry.equipmentId];
+
+            if (!update) {
+                return entry;
+            }
+
+            if (
+                entry.pricePerDay === update.pricePerDay &&
+                entry.maxAvailable === update.maxAvailable
+            ) {
+                return entry;
+            }
+
+            changed = true;
+
+            return {
+                ...entry,
+                pricePerDay: update.pricePerDay,
+                maxAvailable: update.maxAvailable,
+            };
+        });
+
+        if (!changed) {
+            return current;
+        }
+
+        return {
+            ...current,
+            items: nextItems,
+        };
+    });
 }
 
 export function clearRentalBag(): void {
     updateBag((current) => ({
         ...current,
         items: [],
+        selectedIds: [],
     }));
 }
 
@@ -374,38 +548,57 @@ export function useRentalBag() {
             ? state.bag
             : EMPTY_STATE;
 
+    const selectedIdSet = new Set(activeBag.selectedIds);
+    const selectedItems = activeBag.items.filter((item) =>
+        selectedIdSet.has(item.equipmentId),
+    );
     const totalUnits = activeBag.items.reduce(
         (sum, item) => sum + item.quantity,
         0,
     );
-    const dailyRateTotal = activeBag.items.reduce(
+    const selectedUnits = selectedItems.reduce(
+        (sum, item) => sum + item.quantity,
+        0,
+    );
+    const selectedDailyRateTotal = selectedItems.reduce(
         (sum, item) => sum + item.pricePerDay * item.quantity,
         0,
     );
+    const allSelected =
+        activeBag.items.length > 0 &&
+        selectedItems.length === activeBag.items.length;
+    const someSelected =
+        selectedItems.length > 0 &&
+        selectedItems.length < activeBag.items.length;
     const durationDays = calculateRentalDays(
         activeBag.startDate,
         activeBag.endDate,
     );
-    const estimatedSubtotal =
-        durationDays !== null ? dailyRateTotal * durationDays : null;
-    const estimatedDownPayment =
-        estimatedSubtotal !== null ? Math.round(estimatedSubtotal * 0.5) : null;
 
     return {
         items: activeBag.items,
+        selectedIds: activeBag.selectedIds,
+        selectedItems,
         startDate: activeBag.startDate,
         endDate: activeBag.endDate,
         isOpen: state.isOpen,
         totalUnits,
-        dailyRateTotal,
+        selectedUnits,
+        selectedDailyRateTotal,
+        allSelected,
+        someSelected,
         durationDays,
-        estimatedSubtotal,
-        estimatedDownPayment,
         setOpen: setRentalBagOpen,
         setDates: setRentalBagDates,
         addItem: addRentalBagItem,
+        setItemForDirectCheckout: setRentalBagItemForDirectCheckout,
         updateQuantity: updateRentalBagItemQuantity,
         removeItem: removeRentalBagItem,
+        removeItems: removeRentalBagItems,
+        toggleItemSelection: toggleRentalBagItemSelection,
+        toggleSelectAll: toggleSelectAllRentalBagItems,
+        setSelectedIds: setRentalBagSelectedIds,
+        syncMetadata: syncRentalBagMetadata,
         clearBag: clearRentalBag,
     };
 }

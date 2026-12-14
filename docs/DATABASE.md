@@ -167,7 +167,7 @@ Mendukung: FR-06.2, FR-06.3, FR-06.5, FR-07, FR-13.9.
 | `total_price`              | decimal(12,2)       |      | Total biaya sewa saat booking dibuat                                                                                  |
 | `status`                   | string(20), indeks  |      | `pending`, `accepted`, `active`, `returned`, `cancelled`, `cancel_requested`, `rejected`, `expired` (bagian 11.4 PRD) |
 | `payment_status`           | string(20)          |      | `unsettled`, `settled`. Ini status pelunasan (FR-04.5)                                                                |
-| `expires_at`               | timestamp, indeks   |      | `created_at` + 7 x 24 jam. Dipakai job untuk menandai `expired` (BR-03)                                               |
+| `expires_at`               | timestamp, indeks   |      | `min(created_at + 7 x 24 jam, akhir hari start_date)`. Dipakai job untuk menandai `expired` (BR-03)                   |
 | `decided_by`               | FK → `users.id`     |  ✓   | Kasir yang menerima atau menolak                                                                                      |
 | `decided_at`               | timestamp           |  ✓   |                                                                                                                       |
 | `rejection_reason`         | text                |  ✓   |                                                                                                                       |

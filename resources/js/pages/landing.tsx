@@ -16,12 +16,16 @@ import {
     TentTreeIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { index as catalogIndex } from '@/actions/App/Http/Controllers/CatalogController';
+import {
+    index as catalogIndex,
+    show as catalogShow,
+} from '@/actions/App/Http/Controllers/CatalogController';
 import { CatalogEquipmentCard } from '@/components/catalog/catalog-equipment-card';
 import type { CatalogEquipmentCardItem } from '@/components/catalog/types';
 import { ContactSection } from '@/components/landing/contact-section';
 import { LandingFooter } from '@/components/landing/landing-footer';
 import ProgressiveImage from '@/components/progressive-image';
+import { StarRatingDisplay } from '@/components/reviews/star-rating';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -189,11 +193,25 @@ const rentalSteps: RentalStep[] = [
     },
 ];
 
-interface LandingProps {
-    featuredEquipment?: CatalogEquipmentCardItem[];
+interface FeaturedReviewItem {
+    id: number;
+    customer_name: string;
+    equipment_name: string;
+    equipment_slug: string;
+    rating: number;
+    comment: string | null;
+    created_at: string | null;
 }
 
-export default function Landing({ featuredEquipment = [] }: LandingProps) {
+interface LandingProps {
+    featuredEquipment?: CatalogEquipmentCardItem[];
+    featuredReviews?: FeaturedReviewItem[];
+}
+
+export default function Landing({
+    featuredEquipment = [],
+    featuredReviews = [],
+}: LandingProps) {
     return (
         <>
             <Head title="Buver Adventure — Sewa Perlengkapan Outdoor" />
@@ -788,6 +806,88 @@ export default function Landing({ featuredEquipment = [] }: LandingProps) {
                         </ol>
                     </div>
                 </section>
+
+                {featuredReviews.length > 0 && (
+                    <section
+                        id="ulasan"
+                        aria-labelledby="ulasan-heading"
+                        className="scroll-mt-12 py-14 sm:py-16 lg:py-18"
+                    >
+                        <div className="mx-auto max-w-3xl text-center">
+                            <Badge
+                                variant="outline"
+                                className="h-7 px-3.5 text-[11px] font-semibold tracking-[0.12em] uppercase"
+                            >
+                                Ulasan Penyewa
+                            </Badge>
+
+                            <h2
+                                id="ulasan-heading"
+                                className="mt-5 text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-5xl"
+                            >
+                                Pengalaman Nyata di Lapangan
+                            </h2>
+
+                            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                                Testimoni langsung dari penyewa yang telah
+                                menggunakan perlengkapan Buver Adventure.
+                            </p>
+                        </div>
+
+                        <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-3">
+                            {featuredReviews.map((review) => {
+                                const initial =
+                                    review.customer_name
+                                        .trim()
+                                        .charAt(0)
+                                        .toUpperCase() || 'P';
+
+                                return (
+                                    <Card
+                                        key={review.id}
+                                        className="justify-between"
+                                    >
+                                        <CardContent className="flex flex-col gap-3">
+                                            <StarRatingDisplay
+                                                rating={review.rating}
+                                                size="sm"
+                                            />
+                                            {review.comment && (
+                                                <p className="text-sm leading-relaxed text-foreground">
+                                                    &ldquo;{review.comment}
+                                                    &rdquo;
+                                                </p>
+                                            )}
+                                        </CardContent>
+                                        <CardFooter className="flex items-center justify-between gap-3 border-t border-border pt-4">
+                                            <div className="flex min-w-0 items-center gap-2.5">
+                                                <Avatar className="size-8">
+                                                    <AvatarFallback className="text-xs font-semibold">
+                                                        {initial}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <div className="flex min-w-0 flex-col">
+                                                    <span className="truncate text-xs font-semibold text-foreground">
+                                                        {review.customer_name}
+                                                    </span>
+                                                    <Link
+                                                        href={catalogShow(
+                                                            review.equipment_slug,
+                                                        )}
+                                                        prefetch
+                                                        className="truncate text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                                                    >
+                                                        {review.equipment_name}
+                                                    </Link>
+                                                </div>
+                                            </div>
+                                        </CardFooter>
+                                    </Card>
+                                );
+                            })}
+                        </div>
+                    </section>
+                )}
 
                 <section
                     aria-labelledby="cta-heading"

@@ -24,7 +24,7 @@ test('new users can register with a whatsapp number', function () {
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('customer.dashboard', absolute: false));
+    $response->assertRedirect(route('catalog.index', absolute: false));
 
     $user = User::query()->where('email', 'test@example.com')->first();
 
@@ -57,4 +57,22 @@ test('registration requires a valid whatsapp number', function () {
         ->assertRedirect(route('register'));
 
     $this->assertGuest();
+});
+
+test('new users registering with a safe redirect query return to that equipment page', function () {
+    $target = '/katalog/tenda-dome?start_date=2026-12-20&end_date=2026-12-22';
+
+    $this->get(route('register', ['redirect' => $target]))
+        ->assertOk();
+
+    $response = $this->post(route('register.store'), [
+        'name' => 'Penyewa Baru',
+        'email' => 'baru@example.com',
+        'phone_number' => '081234567890',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    $this->assertAuthenticated();
+    $response->assertRedirect($target);
 });

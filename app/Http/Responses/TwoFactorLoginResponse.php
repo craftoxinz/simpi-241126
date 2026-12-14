@@ -5,6 +5,7 @@ namespace App\Http\Responses;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseContract;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -26,6 +27,8 @@ class TwoFactorLoginResponse implements TwoFactorLoginResponseContract
         $home = $user instanceof User
             ? $user->role->homeRoute()
             : route('home', absolute: false);
+
+        Inertia::clearHistory();
 
         return redirect()->intended($home);
     }

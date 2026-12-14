@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\BookingStatus;
 use App\Models\Equipment;
+use App\Models\Review;
 use App\Support\CatalogEquipmentPresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -38,8 +39,33 @@ class LandingController extends Controller
             ->values()
             ->all();
 
+        $featuredReviews = Review::query()
+            ->visible()
+            ->whereNotNull('comment')
+            ->where('comment', '!=', '')
+            ->with([
+                'user:id,name',
+                'equipment' => static fn ($query) => $query->withTrashed()->select(['id', 'name', 'slug']),
+            ])
+            ->orderByDesc('rating')
+            ->latest('created_at')
+            ->limit(3)
+            ->get()
+            ->map(static fn (Review $review): array => [
+                'id' => $review->id,
+                'customer_name' => $review->user->name,
+                'equipment_name' => $review->equipment->name,
+                'equipment_slug' => $review->equipment->slug,
+                'rating' => $review->rating,
+                'comment' => $review->comment,
+                'created_at' => $review->created_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('landing', [
             'featuredEquipment' => $featuredEquipment,
+            'featuredReviews' => $featuredReviews,
         ]);
     }
 }

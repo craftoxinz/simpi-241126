@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Responses\LoginResponse;
+use App\Http\Responses\LogoutResponse;
 use App\Http\Responses\PasskeyLoginResponse;
 use App\Http\Responses\TwoFactorLoginResponse;
 use App\Http\Responses\VerifyEmailResponse;
@@ -19,6 +20,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseContract;
 use Laravel\Fortify\Contracts\VerifyEmailResponse as VerifyEmailResponseContract;
 use Laravel\Fortify\Features;
@@ -35,6 +37,7 @@ class FortifyServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(LoginResponseContract::class, LoginResponse::class);
+        $this->app->singleton(LogoutResponseContract::class, LogoutResponse::class);
         $this->app->singleton(TwoFactorLoginResponseContract::class, TwoFactorLoginResponse::class);
         $this->app->singleton(PasskeyLoginResponseContract::class, PasskeyLoginResponse::class);
         $this->app->singleton(VerifyEmailResponseContract::class, VerifyEmailResponse::class);
@@ -93,10 +96,14 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureViews(): void
     {
-        Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
-            'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'status' => $request->session()->get('status'),
-        ]));
+        Fortify::loginView(function (Request $request) {
+            $this->storeSafeIntendedRedirect($request);
+
+            return Inertia::render('auth/login', [
+                'canResetPassword' => Features::enabled(Features::resetPasswords()),
+                'status' => $request->session()->get('status'),
+            ]);
+        });
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
             'email' => $request->email,
@@ -112,13 +119,73 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/register', [
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-        ]));
+        Fortify::registerView(function (Request $request) {
+            $this->storeSafeIntendedRedirect($request);
+
+            return Inertia::render('auth/register', [
+                'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            ]);
+        });
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 
         Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+    }
+
+    /**
+     * Persist a validated relative redirect target as the post-authentication intended URL.
+     */
+    private function storeSafeIntendedRedirect(Request $request): void
+    {
+        $redirect = $request->query('redirect');
+
+        if (! is_string($redirect)) {
+            return;
+        }
+
+        $redirect = trim($redirect);
+
+        if (
+            $redirect === ''
+            || ! str_starts_with($redirect, '/')
+            || str_starts_with($redirect, '//')
+            || str_contains($redirect, '\\')
+            || preg_match('/[\r\n\0]/', $redirect) === 1
+        ) {
+            return;
+        }
+
+        $parsed = parse_url($redirect);
+
+        if (
+            $parsed === false
+            || isset($parsed['scheme'])
+            || isset($parsed['host'])
+            || isset($parsed['user'])
+            || isset($parsed['pass'])
+            || isset($parsed['port'])
+        ) {
+            return;
+        }
+
+        $path = $parsed['path'] ?? '/';
+        $blockedPrefixes = [
+            '/login',
+            '/register',
+            '/logout',
+            '/forgot-password',
+            '/reset-password',
+            '/two-factor-challenge',
+            '/email/verify',
+        ];
+
+        foreach ($blockedPrefixes as $blockedPrefix) {
+            if ($path === $blockedPrefix || str_starts_with($path, $blockedPrefix.'/')) {
+                return;
+            }
+        }
+
+        redirect()->setIntendedUrl($redirect);
     }
 
     /**

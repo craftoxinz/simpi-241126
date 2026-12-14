@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { StarIcon } from 'lucide-react';
 import { show as catalogShow } from '@/actions/App/Http/Controllers/CatalogController';
 import ProgressiveImage from '@/components/progressive-image';
 import { formatRupiah } from '@/lib/format';
@@ -70,31 +71,46 @@ export function CatalogEquipmentCard({
                     {subtitle}
                 </p>
 
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span
-                        aria-hidden="true"
-                        className={cn(
-                            'size-1.5 shrink-0 rounded-full',
-                            isSoldOut
-                                ? 'bg-muted-foreground/50'
-                                : 'bg-emerald-500',
-                        )}
-                    />
-                    <span className="truncate">
-                        {isSoldOut
-                            ? hasDates
+                {hasDates && (
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <span
+                            aria-hidden="true"
+                            className={cn(
+                                'size-1.5 shrink-0 rounded-full',
+                                isSoldOut
+                                    ? 'bg-muted-foreground/50'
+                                    : 'bg-emerald-500',
+                            )}
+                        />
+                        <span className="truncate">
+                            {isSoldOut
                                 ? 'Habis untuk tanggal ini'
-                                : 'Stok sementara habis'
-                            : `Tersedia ${equipment.available_units} unit · ${equipment.condition_summary}`}
-                    </span>
-                </div>
+                                : `Tersedia ${equipment.available_units} unit`}
+                        </span>
+                    </div>
+                )}
 
-                <p className="pt-1 text-[15px] font-semibold text-foreground tabular-nums">
-                    {formatRupiah(equipment.price_per_day)}
-                    <span className="text-xs font-normal text-muted-foreground">
-                        /hari
-                    </span>
-                </p>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                    <p className="text-[15px] font-semibold text-foreground tabular-nums">
+                        {formatRupiah(equipment.price_per_day)}
+                        <span className="text-xs font-normal text-muted-foreground">
+                            /hari
+                        </span>
+                    </p>
+
+                    {equipment.reviews_count > 0 &&
+                        equipment.average_rating !== null && (
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground tabular-nums">
+                                <StarIcon className="size-3.5 fill-amber-400 text-amber-400" />
+                                <span>
+                                    {equipment.average_rating.toFixed(1)}
+                                </span>
+                                <span className="font-normal text-muted-foreground">
+                                    ({equipment.reviews_count})
+                                </span>
+                            </span>
+                        )}
+                </div>
             </div>
         </Link>
     );

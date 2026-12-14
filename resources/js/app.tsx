@@ -7,6 +7,7 @@ import AuthLayout from '@/layouts/auth-layout';
 import AuthShowcaseLayout from '@/layouts/auth/auth-showcase-layout';
 import PublicLayout from '@/layouts/public-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import SettingsShellLayout from '@/layouts/settings/settings-shell-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -18,6 +19,7 @@ void createInertiaApp({
                 return null;
             case name === 'landing':
             case name.startsWith('catalog/'):
+            case name.startsWith('customer/'):
                 return PublicLayout;
             case name === 'auth/login':
             case name === 'auth/register':
@@ -25,7 +27,7 @@ void createInertiaApp({
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
+                return [SettingsShellLayout, SettingsLayout];
             default:
                 return AppLayout;
         }

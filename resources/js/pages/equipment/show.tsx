@@ -15,6 +15,7 @@ import {
     Search,
     Tag,
     Trash2,
+    Wallet,
     Wrench,
     X,
 } from 'lucide-react';
@@ -108,6 +109,7 @@ import {
     index as equipmentIndex,
     show as equipmentShow,
 } from '@/routes/equipment';
+import { index as staffFinancesIndex } from '@/routes/staff/finances';
 import equipmentPlaceholder from '../../../images/equipment-placeholder.svg';
 
 type UnitFilters = {
@@ -922,6 +924,29 @@ export default function EquipmentShow({
                                                                     Lihat
                                                                     Riwayat
                                                                 </DropdownMenuItem>
+                                                                {canManagePurchasePrice && (
+                                                                    <DropdownMenuItem
+                                                                        render={
+                                                                            <Link
+                                                                                href={staffFinancesIndex.url(
+                                                                                    {
+                                                                                        query: {
+                                                                                            unit: String(
+                                                                                                unit.id,
+                                                                                            ),
+                                                                                            period: 'all',
+                                                                                        },
+                                                                                    },
+                                                                                )}
+                                                                                prefetch
+                                                                            />
+                                                                        }
+                                                                    >
+                                                                        <Wallet />
+                                                                        Biaya
+                                                                        Perawatan
+                                                                    </DropdownMenuItem>
+                                                                )}
                                                                 <DropdownMenuItem
                                                                     onClick={() =>
                                                                         handleOpenEditUnit(
